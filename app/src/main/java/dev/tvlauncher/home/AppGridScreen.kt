@@ -41,15 +41,15 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.tv.material3.Text
 
-private const val GridColumns = 5
-private val GridTopPadding = 24.dp
+internal const val GridColumns = 5
+internal val GridTopPadding = 24.dp
 
 /**
  * Scrolls the grid a whole row at a time: the focused row always lines up at the top, so no row is
  * left half cut under the title. (On the last rows the grid simply stops at its end.)
  */
 @OptIn(ExperimentalFoundationApi::class)
-private class RowAtTop(private val topPx: Float) : BringIntoViewSpec {
+internal class RowAtTop(private val topPx: Float) : BringIntoViewSpec {
     override fun calculateScrollDistance(offset: Float, size: Float, containerSize: Float): Float = offset - topPx
 }
 
@@ -153,7 +153,7 @@ fun AppGridScreen(
 }
 
 @Composable
-private fun GridItem(
+internal fun GridItem(
     app: LaunchableApp,
     art: Artwork?,
     isHidden: Boolean,

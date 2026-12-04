@@ -62,9 +62,11 @@ fun TopArea(
     showAdd: Boolean,
     showBackground: Boolean,
     canOpenInputs: Boolean,
+    onSearch: () -> Unit,
     onAllApps: () -> Unit,
     onAddApp: () -> Unit,
     onBackground: () -> Unit,
+    onCity: () -> Unit,
     onDone: () -> Unit,
 ) {
     val context = LocalContext.current
@@ -106,9 +108,13 @@ fun TopArea(
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
                 if (editing) {
                     if (showAdd) ShortcutButton(text = stringResource(R.string.add_app), onClick = onAddApp)
-                    if (showBackground) ShortcutButton(text = stringResource(R.string.background), onClick = onBackground)
+                    if (showBackground) {
+                        ShortcutButton(text = stringResource(R.string.background), onClick = onBackground)
+                        ShortcutButton(text = stringResource(R.string.city), onClick = onCity)
+                    }
                     ShortcutButton(text = stringResource(R.string.done), onClick = onDone)
                 } else {
+                    IconShortcut(LauncherIcons.Search, stringResource(R.string.search), onSearch)
                     IconShortcut(LauncherIcons.AllApps, stringResource(R.string.all_apps), onAllApps)
                     if (canOpenInputs) {
                         IconShortcut(LauncherIcons.Inputs, stringResource(R.string.inputs)) { AppRepository.openInputs(context) }

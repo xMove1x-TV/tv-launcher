@@ -1,6 +1,7 @@
 package dev.tvlauncher.home
 
 import android.app.ActivityOptions
+import android.app.SearchManager
 import android.content.ActivityNotFoundException
 import android.content.Context
 import android.content.Intent
@@ -12,11 +13,13 @@ import android.graphics.drawable.BitmapDrawable
 import android.graphics.drawable.Drawable
 import android.os.Bundle
 import android.provider.Settings
+import android.speech.RecognizerIntent
 import android.view.View
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import java.text.Collator
+import java.util.Locale
 import java.util.concurrent.ConcurrentHashMap
 
 /** An app that can be opened from the launcher. [updateTime] changes when the app is updated. */
@@ -53,6 +56,7 @@ class ArtCache(private val context: Context) {
 object AppRepository {
 
     private const val ACTION_VIEW_INPUTS = "com.android.tv.action.VIEW_INPUTS"
+    private const val ACTION_GLOBAL_SEARCH = "android.search.action.GLOBAL_SEARCH"
 
     // Banners are 16:9; capping their size keeps memory low on an old TV.
     private const val BANNER_MAX_W = 480
@@ -122,6 +126,21 @@ object AppRepository {
         Intent(ACTION_VIEW_INPUTS).resolveActivity(context.packageManager) != null
 
     fun openInputs(context: Context): Boolean = start(context, Intent(ACTION_VIEW_INPUTS))
+
+    /** The TV's own search (shows, videos, apps) and its voice input, both from the Google app on the TV. */
+    fun canSearchTv(context: Context): Boolean =
+        Intent(ACTION_GLOBAL_SEARCH).resolveActivity(context.packageManager) != null
+
+    fun searchTv(context: Context, query: String): Boolean =
+        start(context, Intent(ACTION_GLOBAL_SEARCH).putExtra(SearchManager.QUERY, query))
+
+    fun canUseVoice(context: Context): Boolean =
+        Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).resolveActivity(context.packageManager) != null
+
+    fun voiceIntent(prompt: String): Intent = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH)
+        .putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
+        .putExtra(RecognizerIntent.EXTRA_LANGUAGE, Locale.getDefault().toLanguageTag())
+        .putExtra(RecognizerIntent.EXTRA_PROMPT, prompt)
 
     private fun start(context: Context, intent: Intent, options: Bundle? = null): Boolean = try {
         context.startActivity(intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK), options)

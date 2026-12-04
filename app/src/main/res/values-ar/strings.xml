@@ -48,4 +48,30 @@
     <!-- أعلى الشاشة -->
     <string name="good_morning">صباح الخير</string>
     <string name="good_evening">مساء الخير</string>
+
+    <!-- أوقات الصلاة -->
+    <string name="prayer_fajr">الفجر</string>
+    <string name="prayer_dhuhr">الظهر</string>
+    <string name="prayer_asr">العصر</string>
+    <string name="prayer_maghrib">المغرب</string>
+    <string name="prayer_isha">العشاء</string>
+    <string name="prayer_now">حان وقت %1$s</string>
+    <string name="prayer_in_minutes">%1$s بعد %2$s د</string>
+    <string name="prayer_in_hours">%1$s بعد %2$s س %3$s د</string>
+
+    <!-- المدينة -->
+    <string name="city">المدينة</string>
+    <string name="city_title">اختر مدينتك</string>
+    <string name="city_hint">للطقس وأوقات الصلاة · اضغط OK للاختيار · رجوع للإلغاء</string>
+
+    <!-- آخر التطبيقات -->
+    <string name="recent_apps">آخر التطبيقات</string>
+    <string name="recent_hint">اضغط OK للفتح · رجوع للمفضلة</string>
+
+    <!-- البحث -->
+    <string name="search">بحث</string>
+    <string name="search_hint">ابحث عن تطبيق أو مسلسل أو فيديو</string>
+    <string name="search_voice">تكلّم</string>
+    <string name="search_tv">ابحث في التلفزيون</string>
+    <string name="search_empty">ما فيه تطبيق بهذا الاسم. جرّب «ابحث في التلفزيون».</string>
 </resources>

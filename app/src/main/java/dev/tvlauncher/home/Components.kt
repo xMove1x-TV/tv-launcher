@@ -79,6 +79,7 @@ fun AppTile(
     modifier: Modifier = Modifier,
     onLongClick: (() -> Unit)? = null,
     highlight: Boolean = false,
+    compact: Boolean = false,
     onFocused: () -> Unit = {},
 ) {
     val press = remember { PressFlag() }
@@ -135,7 +136,7 @@ fun AppTile(
             focusedContentColor = Color.White,
         ),
     ) {
-        TileContent(app, art)
+        TileContent(app, art, compact)
         // A soft gloss on the top half plus the sweeping sheen, only while focused.
         Box(
             modifier = Modifier
@@ -157,7 +158,7 @@ fun AppTile(
 }
 
 @Composable
-private fun TileContent(app: LaunchableApp, art: Artwork?) {
+private fun TileContent(app: LaunchableApp, art: Artwork?, compact: Boolean) {
     val banner = art?.banner
     if (banner != null) {
         Image(
@@ -177,9 +178,12 @@ private fun TileContent(app: LaunchableApp, art: Artwork?) {
             val icon = art?.icon
             if (icon != null) {
                 Image(bitmap = icon, contentDescription = null, modifier = Modifier.size(40.dp))
-                Spacer(modifier = Modifier.height(6.dp))
             }
-            Text(text = app.label, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            // A small tile with an icon has no room for the name.
+            if (!compact || icon == null) {
+                if (icon != null) Spacer(modifier = Modifier.height(6.dp))
+                Text(text = app.label, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            }
         }
     }
 }

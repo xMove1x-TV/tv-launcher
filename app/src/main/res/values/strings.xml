@@ -48,4 +48,30 @@
     <!-- Top area -->
     <string name="good_morning">Good morning</string>
     <string name="good_evening">Good evening</string>
+
+    <!-- Prayer times -->
+    <string name="prayer_fajr">Fajr</string>
+    <string name="prayer_dhuhr">Dhuhr</string>
+    <string name="prayer_asr">Asr</string>
+    <string name="prayer_maghrib">Maghrib</string>
+    <string name="prayer_isha">Isha</string>
+    <string name="prayer_now">Time for %1$s</string>
+    <string name="prayer_in_minutes">%1$s in %2$s min</string>
+    <string name="prayer_in_hours">%1$s in %2$s h %3$s min</string>
+
+    <!-- City -->
+    <string name="city">City</string>
+    <string name="city_title">Choose your city</string>
+    <string name="city_hint">For the weather and prayer times · OK to choose · Back to cancel</string>
+
+    <!-- Recent apps -->
+    <string name="recent_apps">Recent apps</string>
+    <string name="recent_hint">Press OK to open · Back to favorites</string>
+
+    <!-- Search -->
+    <string name="search">Search</string>
+    <string name="search_hint">Search for an app, show or video</string>
+    <string name="search_voice">Speak</string>
+    <string name="search_tv">Search the TV</string>
+    <string name="search_empty">No apps found. Try “Search the TV”.</string>
 </resources>

@@ -13,6 +13,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.stringResource
@@ -24,12 +25,19 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
 import java.util.Calendar
 
-private enum class Screen { Home, AllApps, AddFavorite, Background }
+private enum class Screen { Home, AllApps, AddFavorite, Background, City, Search }
+
+private const val RecentsShown = 6
 
 /** The options menu for one app: from edit mode on the home screen, or by holding OK in "All apps". */
 private class MenuRequest(val app: LaunchableApp, val fromHome: Boolean)
 
-private class Loaded(val apps: List<LaunchableApp>, val favorites: List<String>, val hidden: Set<String>)
+private class Loaded(
+    val apps: List<LaunchableApp>,
+    val favorites: List<String>,
+    val hidden: Set<String>,
+    val recents: List<String>,
+)
 
 @Composable
 fun LauncherApp(refreshTick: Int, homeTick: Int, visible: Boolean) {
@@ -41,11 +49,12 @@ fun LauncherApp(refreshTick: Int, homeTick: Int, visible: Boolean) {
     }
 }
 
-/** The time now, updated at the start of every minute. */
+/** The time now, updated at the start of every minute, and at once when the launcher shows again. */
 @Composable
-private fun rememberNow(): Long {
+private fun rememberNow(visible: Boolean): Long {
     var now by remember { mutableLongStateOf(System.currentTimeMillis()) }
-    LaunchedEffect(Unit) {
+    LaunchedEffect(visible) {
+        now = System.currentTimeMillis()
         while (true) {
             val t = System.currentTimeMillis()
             delay(60_000L - t % 60_000L + 200L)
@@ -64,38 +73,41 @@ private fun Launcher(refreshTick: Int, homeTick: Int, visible: Boolean) {
     val canOpenInputs = remember { AppRepository.canOpenInputs(context) }
 
     // Weather and time of day.
-    val city = remember { Cities.default() }
+    var city by remember { mutableStateOf(store.loadCity()) }
     var weather by remember { mutableStateOf(store.loadWeather()) }
-    val now = rememberNow()
+    val now = rememberNow(visible)
     val usableWeather = WeatherService.usable(weather, now, city)
     val minuteOfDay = remember(now) {
         Calendar.getInstance().apply { timeInMillis = now }.let { it.get(Calendar.HOUR_OF_DAY) * 60 + it.get(Calendar.MINUTE) }
     }
-    val sun = remember(now / 3_600_000L) { SunTimes.today(city) }
+    val sun = remember(now / 3_600_000L, city.id) { SunTimes.today(city) }
     val part = dayPart(minuteOfDay, sun.first, sun.second)
     val scene = sceneFor(usableWeather, part)
 
     // Every 30 minutes, and only while the launcher is on screen: nothing runs in the background.
-    LaunchedEffect(visible) {
+    // Right after the TV starts, Wi-Fi may not be connected yet, so the first failures are retried soon.
+    LaunchedEffect(visible, city.id) {
         if (!visible) return@LaunchedEffect
-        var lastTry = 0L
+        var failures = 0
         while (true) {
-            val t = System.currentTimeMillis()
-            if (WeatherService.needsRefresh(weather, t, city) && t - lastTry > 5 * 60_000L) {
-                lastTry = t
+            if (WeatherService.needsRefresh(weather, System.currentTimeMillis(), city)) {
                 val fresh = withContext(Dispatchers.IO) { WeatherService.fetch(city) }
                 if (fresh != null) {
                     weather = fresh
                     store.saveWeather(fresh)
+                    failures = 0
+                } else {
+                    failures++
                 }
             }
-            delay(60_000L)
+            delay(if (failures == 0) 60_000L else if (failures <= 4) 15_000L else 5 * 60_000L)
         }
     }
 
     var apps by remember { mutableStateOf<List<LaunchableApp>?>(null) }
     var favorites by remember { mutableStateOf<List<String>>(emptyList()) }
     var hidden by remember { mutableStateOf<Set<String>>(emptySet()) }
+    var recents by remember { mutableStateOf<List<String>>(emptyList()) }
     var screen by remember { mutableStateOf(Screen.Home) }
     var editing by remember { mutableStateOf(false) }
     var moving by remember { mutableStateOf<String?>(null) }
@@ -115,10 +127,11 @@ private fun Launcher(refreshTick: Int, homeTick: Int, visible: Boolean) {
             // Load the favorites' pictures before showing them, so the home screen does not pop in.
             val byPackage = list.associateBy { it.packageName }
             for (pkg in favs) byPackage[pkg]?.let { artCache.load(it) }
-            Loaded(list, favs, hiddenNow)
+            Loaded(list, favs, hiddenNow, store.loadRecents())
         }
         apps = loaded.apps
         hidden = loaded.hidden
+        recents = loaded.recents
         if (moving == null) favorites = loaded.favorites
     }
 
@@ -126,6 +139,9 @@ private fun Launcher(refreshTick: Int, homeTick: Int, visible: Boolean) {
     val byPackage = remember(allApps) { allApps.associateBy { it.packageName } }
     val favoriteApps = remember(favorites, byPackage) { favorites.mapNotNull { byPackage[it] } }
     val visibleApps = remember(allApps, hidden) { allApps.filter { it.packageName !in hidden } }
+    val recentApps = remember(recents, byPackage, hidden) {
+        recents.filter { it !in hidden }.mapNotNull { byPackage[it] }.take(RecentsShown)
+    }
 
     // The background on screen: the one being tried in the picker, otherwise the saved one.
     val shownBackground = previewBackground ?: background
@@ -133,6 +149,11 @@ private fun Launcher(refreshTick: Int, homeTick: Int, visible: Boolean) {
     fun saveFavorites(list: List<String>) {
         favorites = list
         store.saveFavorites(list)
+    }
+
+    // The recent apps on screen change when the launcher shows again, not while the app is opening.
+    fun openApp(pkg: String, bounds: Rect? = null) {
+        if (AppRepository.launch(context, pkg, view, bounds)) store.addRecent(pkg)
     }
 
     fun dropMovingTile() {
@@ -190,15 +211,18 @@ private fun Launcher(refreshTick: Int, homeTick: Int, visible: Boolean) {
                 when (screen) {
                     Screen.Home -> HomeScreen(
                         favorites = favoriteApps,
+                        recents = recentApps,
                         loaded = apps != null,
                         artCache = artCache,
                         now = now,
+                        city = city,
                         weather = usableWeather,
                         night = part == DayPart.Night,
                         editing = editing,
                         moving = moving,
                         canAddMore = favorites.size < LauncherStore.MAX,
                         canOpenInputs = canOpenInputs,
+                        homeTick = homeTick,
                         focusTarget = homeFocus,
                         onFocusTargetHandled = { homeFocus = null },
                         onTileClick = { pkg, bounds ->
@@ -207,7 +231,7 @@ private fun Launcher(refreshTick: Int, homeTick: Int, visible: Boolean) {
                                 editing -> openHomeMenu(pkg)
                                 else -> {
                                     // The app opens growing out of its tile.
-                                    AppRepository.launch(context, pkg, view, bounds)
+                                    openApp(pkg, bounds)
                                 }
                             }
                         },
@@ -227,9 +251,12 @@ private fun Launcher(refreshTick: Int, homeTick: Int, visible: Boolean) {
                                 favorites = list // saved when the tile is dropped
                             }
                         },
+                        onRecentClick = { pkg, bounds -> openApp(pkg, bounds) },
+                        onSearch = { screen = Screen.Search },
                         onAllApps = { screen = Screen.AllApps },
                         onAddApp = { screen = Screen.AddFavorite },
                         onBackground = { screen = Screen.Background },
+                        onCity = { screen = Screen.City },
                         onDone = {
                             if (moving != null) dropMovingTile()
                             editing = false
@@ -245,9 +272,7 @@ private fun Launcher(refreshTick: Int, homeTick: Int, visible: Boolean) {
                         emptyText = stringResource(R.string.no_apps),
                         focusTarget = gridFocus,
                         onFocusTargetHandled = { gridFocus = null },
-                        onClick = { app ->
-                            AppRepository.launch(context, app.packageName)
-                        },
+                        onClick = { app -> openApp(app.packageName) },
                         onLongClick = { app ->
                             menu = MenuRequest(app, fromHome = false)
                         },
@@ -298,6 +323,20 @@ private fun Launcher(refreshTick: Int, homeTick: Int, visible: Boolean) {
                             previewBackground = null
                             screen = Screen.Home
                         },
+                    )
+                    Screen.City -> CityScreen(
+                        current = city,
+                        onChoose = { chosen ->
+                            city = chosen
+                            store.saveCity(chosen)
+                            screen = Screen.Home
+                        },
+                    )
+                    Screen.Search -> SearchScreen(
+                        apps = visibleApps,
+                        artCache = artCache,
+                        onOpen = { app -> openApp(app.packageName) },
+                        onFocusedApp = { followApp(it) },
                     )
                 }
             }

@@ -41,6 +41,21 @@ class LauncherStore(context: Context) {
         prefs.edit().putString(KEY_BACKGROUND, style.id).apply()
     }
 
+    /** The city the user picked, or the one for the TV's time zone. */
+    fun loadCity(): City = Cities.byId(prefs.getString(KEY_CITY, null)) ?: Cities.default()
+
+    fun saveCity(city: City) {
+        prefs.edit().putString(KEY_CITY, city.id).apply()
+    }
+
+    /** The apps opened from the launcher, latest first. */
+    fun loadRecents(): List<String> = readList(KEY_RECENTS).orEmpty()
+
+    fun addRecent(packageName: String) {
+        val next = (listOf(packageName) + loadRecents().filter { it != packageName }).take(MAX_RECENTS)
+        prefs.edit().putString(KEY_RECENTS, next.joinToString("\n")).apply()
+    }
+
     fun loadHidden(): Set<String> = readList(KEY_HIDDEN)?.toSet().orEmpty()
 
     fun saveHidden(packages: Set<String>) {
@@ -74,6 +89,11 @@ class LauncherStore(context: Context) {
         private const val KEY_BACKGROUND = "background"
         private const val KEY_REDESIGN_1 = "redesign_1"
         private const val KEY_WEATHER = "weather"
+        private const val KEY_CITY = "city"
+        private const val KEY_RECENTS = "recents"
+
+        // A few more than fit on screen, in case some are removed or hidden.
+        private const val MAX_RECENTS = 12
         const val MIN = 6
         const val MAX = 12
 
