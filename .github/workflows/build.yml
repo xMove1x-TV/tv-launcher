@@ -2,7 +2,7 @@ name: Build APK
 
 on:
   push:
-    branches: [main]
+    branches: [main, 'rollback/**']
   workflow_dispatch:
 
 permissions:
@@ -60,4 +60,4 @@ jobs:
           gh release create "build-${{ github.run_number }}" out/tv-launcher.apk \
             --title "Build ${{ github.run_number }}" \
             --notes "Built from ${{ github.sha }}" \
-            --latest
+            --latest=false
