@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
@@ -177,9 +178,10 @@ fun SearchScreen(
                     Box(
                         modifier = Modifier
                             .fillMaxWidth()
+                            .height(50.dp)
                             .background(Color.Black.copy(alpha = 0.35f), FieldShape)
                             .border(2.dp, Color.White.copy(alpha = if (fieldFocused) 0.9f else 0.15f), FieldShape)
-                            .padding(horizontal = 24.dp, vertical = 12.dp),
+                            .padding(horizontal = 24.dp),
                         contentAlignment = Alignment.CenterStart,
                     ) {
                         if (query.text.isEmpty()) {

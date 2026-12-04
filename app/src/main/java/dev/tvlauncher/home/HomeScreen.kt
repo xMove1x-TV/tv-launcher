@@ -44,10 +44,12 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.geometry.Offset
@@ -204,6 +206,7 @@ fun HomeScreen(
             )
             Hero(
                 apps = favorites + recents,
+                loaded = loaded,
                 shownPackage = heroApp?.packageName,
                 hint = hint,
                 artCache = artCache,
@@ -290,6 +293,7 @@ fun HomeScreen(
 @Composable
 private fun Hero(
     apps: List<LaunchableApp>,
+    loaded: Boolean,
     shownPackage: String?,
     hint: String,
     artCache: ArtCache,
@@ -318,12 +322,15 @@ private fun Hero(
                 if (app != null) HeroName(app = app, hint = hint)
             }
             Spacer(modifier = Modifier.height(14.dp))
-            PrayerStrip(
-                now = now,
-                city = city,
-                textStyle = LocalTextStyle.current.copy(shadow = TextShadow),
-                modifier = Modifier.fillMaxWidth(),
-            )
+            // Until the apps are loaded there is no picture next to it, and it would be as wide as the screen.
+            if (loaded) {
+                PrayerStrip(
+                    now = now,
+                    city = city,
+                    textStyle = LocalTextStyle.current.copy(shadow = TextShadow),
+                    modifier = Modifier.fillMaxWidth(),
+                )
+            }
         }
     }
 }
@@ -398,7 +405,8 @@ private fun HeroName(app: LaunchableApp, hint: String) {
     }
 }
 
-/** The apps opened last, as small tiles in one row. */
+/** The apps opened last, as small tiles in one row. The focus stops at both ends of the row. */
+@OptIn(ExperimentalComposeUiApi::class)
 @Composable
 private fun RecentRow(
     recents: List<LaunchableApp>,
@@ -423,7 +431,7 @@ private fun RecentRow(
         )
         Spacer(modifier = Modifier.height(12.dp))
         Row(horizontalArrangement = Arrangement.spacedBy(24.dp)) {
-            recents.forEach { app ->
+            recents.forEachIndexed { index, app ->
                 key(app.packageName) {
                     val bounds = remember { BoundsHolder() }
                     AppTile(
@@ -435,6 +443,10 @@ private fun RecentRow(
                         onFocused = { onFocused(app.packageName) },
                         modifier = Modifier
                             .size(RecentWidth, RecentHeight)
+                            .focusProperties {
+                                if (index == 0) start = FocusRequester.Cancel
+                                if (index == recents.lastIndex) end = FocusRequester.Cancel
+                            }
                             .onGloballyPositioned { bounds.coordinates = it },
                     )
                 }
