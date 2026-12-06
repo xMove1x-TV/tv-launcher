@@ -66,7 +66,7 @@ object SpeedUp {
         val keep = Keep + context.packageName + listOfNotNull(keyboard(context))
         val targets = context.packageManager.getInstalledApplications(0).filter { info ->
             info.enabled && info.packageName !in keep &&
-                (info.flags and ApplicationInfo.FLAG_SYSTEM == 0 || info.packageName in SystemApps)
+                ((info.flags and ApplicationInfo.FLAG_SYSTEM) == 0 || info.packageName in SystemApps)
         }
         for (app in targets) {
             try {
