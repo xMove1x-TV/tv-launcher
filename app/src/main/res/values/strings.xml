@@ -87,6 +87,8 @@
     <string name="game_no_memc">– MEMC: not on this TV</string>
     <string name="game_no_memc_change">✗ MEMC could not be changed</string>
     <string name="game_ok_noise">✓ Noise reduction off</string>
+    <string name="game_ok_film">✓ Film mode off</string>
+    <string name="game_cec_other_port">The PlayStation is on HDMI %1$s: choose it in edit mode</string>
     <string name="game_no_noise">✗ Noise reduction could not be changed</string>
     <string name="game_no_allm">– ALLM and VRR: not supported by this TV</string>
     <string name="game_cec_on">✓ PlayStation turned on (HDMI-CEC)</string>

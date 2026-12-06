@@ -98,6 +98,8 @@ object GameMode {
     private const val KEY_GAME_MODE = "before_game_mode"
     private const val KEY_MEMC = "before_memc"
     private const val KEY_NOISE = "before_noise"
+    private const val KEY_PICTURE_MODE = "before_picture_mode"
+    private const val KEY_FILM = "before_film"
     private const val KEY_TLINK = "before_tlink"
     private const val KEY_START_WALL = "start_wall"
     private const val KEY_START_ELAPSED = "start_elapsed"
@@ -179,8 +181,9 @@ object GameMode {
         val edit = p.edit()
 
         // HDMI-CEC (TCL calls it T-Link) is needed to turn the PlayStation on. It is turned on only for the
-        // game, and "back to normal" turns it off again if it was off.
-        val cecDevices = withContext(Dispatchers.IO) {
+        // game, and "back to normal" turns it off again if it was off. The TV looks for devices while
+        // the input switches, so nothing waits for it here.
+        val firstDevices = withContext(Dispatchers.IO) {
             val tlinkBefore = tcl.call(TclTv.CEC, "isTLinkEnable").getOrNull() as? Boolean
             if (!alreadyActive) {
                 edit.clear().putBoolean(KEY_ACTIVE, true).putInt(KEY_PORT_CHOICE, p.getInt(KEY_PORT_CHOICE, 0))
@@ -188,24 +191,14 @@ object GameMode {
                 edit.commit()
             }
             Log.i(TAG, "T-Link before: $tlinkBefore")
-            if (tlinkBefore == false && tcl.call(TclTv.CEC, "setTLinkEnable", true).isSuccess) {
-                waitFor(8_000L) { cecDevices(tcl).isNotEmpty() }
-            }
+            if (tlinkBefore == false) tcl.call(TclTv.CEC, "setTLinkEnable", true)
             cecDevices(tcl)
         }
-        Log.i(TAG, "CEC devices: " + cecDevices.joinToString { "${it.name}(num=${it.num}, port=${it.port}, type=${it.type})" })
-        val playStation = cecDevices.firstOrNull { PlayStationName.containsMatchIn(it.name) }
+        var playStation = firstDevices.firstOrNull { PlayStationName.containsMatchIn(it.name) }
 
         val port = choosePort(context, tcl, p, playStation)
         val inputs = hdmiInputs(context)
         Log.i(TAG, "HDMI inputs: " + inputs.entries.joinToString { "${it.key}=${it.value}" } + "; using HDMI $port")
-
-        if (playStation != null) {
-            val on = withContext(Dispatchers.IO) { tcl.call(TclTv.CEC, "cecPowerOnDeviceByNum", playStation.num).isSuccess }
-            report += context.getString(if (on) R.string.game_cec_on else R.string.game_cec_failed)
-        } else {
-            report += context.getString(R.string.game_cec_missing)
-        }
 
         // Switch to the PlayStation's input. The picture settings belong to each input, so they are
         // changed after the switch.
@@ -214,48 +207,90 @@ object GameMode {
 
         withContext(Dispatchers.IO) {
             val gameBefore = tcl.call(TclTv.PICTURE, "getPictureGameMode").getOrNull() as? Boolean
+            val gameSupport = tcl.call(TclTv.PICTURE, "isSupportGameMode").getOrNull() as? Int
+            val modeBefore = (tcl.call(TclTv.PICTURE, "getPictureMode").getOrNull() as? Enum<*>)?.name
             val memcSupported = tcl.call(TclTv.PICTURE, "isMemcSupport").getOrNull() as? Boolean
             val memcBefore = (tcl.call(TclTv.PICTURE, "getMemcLevel").getOrNull() as? Enum<*>)?.name
             val noiseBefore = (tcl.call(TclTv.PICTURE, "getPictureNoiseReduction").getOrNull() as? Enum<*>)?.name
-            val gameSupport = tcl.call(TclTv.PICTURE, "isSupportGameMode").getOrNull()
+            val filmBefore = tcl.call(TclTv.PICTURE, "getPictureFilmModeEnable").getOrNull() as? Boolean
             val source = tcl.enumOf("EnTCLInputSource", "EN_TCL_HDMI$port")
             val edid = source?.let { tcl.call(TclTv.COMMON, "getHdmiEdidVer", it).getOrNull() }
-            val edidSupport = source?.let { tcl.call(TclTv.COMMON, "getHdmiEdidSupport", it).getOrNull() }
             Log.i(
                 TAG,
-                "before: gameMode=$gameBefore (support=$gameSupport), memc=$memcBefore (support=$memcSupported), " +
-                    "noise=$noiseBefore, edid=$edid (support=$edidSupport)",
+                "before: gameMode=$gameBefore (support=$gameSupport), pictureMode=$modeBefore, " +
+                    "memc=$memcBefore (support=$memcSupported), noise=$noiseBefore, film=$filmBefore, edid=$edid",
             )
             if (!alreadyActive) {
                 val e = p.edit().putInt(KEY_PORT_USED, port)
                 if (gameBefore != null) e.putBoolean(KEY_GAME_MODE, gameBefore)
+                if (modeBefore != null) e.putString(KEY_PICTURE_MODE, modeBefore)
                 if (memcBefore != null && memcSupported == true) e.putString(KEY_MEMC, memcBefore)
                 if (noiseBefore != null) e.putString(KEY_NOISE, noiseBefore)
+                if (filmBefore != null) e.putBoolean(KEY_FILM, filmBefore)
                 e.commit()
             }
 
-            val gameOn = tcl.call(TclTv.PICTURE, "setPictureGameMode", true).getOrNull() == true &&
+            // Game Mode: TCL's switch where the TV has one; otherwise (this TV) the "Game" picture mode,
+            // in its HDR10 or HLG form when the picture is HDR.
+            var gameOn = gameSupport != 0 &&
+                tcl.call(TclTv.PICTURE, "setPictureGameMode", true).getOrNull() == true &&
                 tcl.call(TclTv.PICTURE, "getPictureGameMode").getOrNull() == true
+            if (!gameOn && modeBefore != null) {
+                val target = when {
+                    modeBefore.startsWith("EN_TCL_HDR10_") -> "EN_TCL_HDR10_GAME"
+                    modeBefore.startsWith("EN_TCL_HLG_") -> "EN_TCL_HLG_GAME"
+                    else -> "EN_TCL_GAME"
+                }
+                tcl.enumOf("EnTCLPictureMode", target)?.let { tcl.call(TclTv.PICTURE, "setPictureMode", it) }
+                gameOn = (tcl.call(TclTv.PICTURE, "getPictureMode").getOrNull() as? Enum<*>)?.name == target
+            }
             report += context.getString(if (gameOn) R.string.game_ok_mode else R.string.game_no_mode)
 
+            if (filmBefore == true) {
+                val filmOff = tcl.call(TclTv.PICTURE, "setPictureFilmModeEnable", false).getOrNull() == true
+                if (filmOff) report += context.getString(R.string.game_ok_film)
+            }
+
             if (memcSupported == true) {
+                // The Game picture mode may already have turned it off; then there is nothing to set.
                 val close = tcl.enumOf("EnTCLMemcLevel", "EN_TCL_MEMC_CLOSE")
-                val off = close != null && tcl.call(TclTv.PICTURE, "setMemcLevel", close).getOrNull() == true
+                val off = enumName(tcl, "getMemcLevel") == "EN_TCL_MEMC_CLOSE" ||
+                    close != null && tcl.call(TclTv.PICTURE, "setMemcLevel", close).getOrNull() == true
                 report += context.getString(if (off) R.string.game_ok_memc else R.string.game_no_memc_change)
             } else {
                 report += context.getString(R.string.game_no_memc)
             }
 
             val noiseOff = tcl.enumOf("EnTCLPictureNoiseReductionMode", "EN_TCL_NOISE_REDUCTION_OFF")
-            val noiseDone = noiseOff != null && tcl.call(TclTv.PICTURE, "setPictureNoiseReduction", noiseOff).getOrNull() == true
+            val noiseDone = enumName(tcl, "getPictureNoiseReduction") == "EN_TCL_NOISE_REDUCTION_OFF" ||
+                noiseOff != null && tcl.call(TclTv.PICTURE, "setPictureNoiseReduction", noiseOff).getOrNull() == true
             report += context.getString(if (noiseDone) R.string.game_ok_noise else R.string.game_no_noise)
             report += context.getString(R.string.game_no_allm)
-            Log.i(
-                TAG,
-                "after: gameMode=${tcl.call(TclTv.PICTURE, "getPictureGameMode").getOrNull()}, " +
-                    "memc=${(tcl.call(TclTv.PICTURE, "getMemcLevel").getOrNull() as? Enum<*>)?.name}, " +
-                    "noise=${(tcl.call(TclTv.PICTURE, "getPictureNoiseReduction").getOrNull() as? Enum<*>)?.name}",
-            )
+            Log.i(TAG, "after: " + pictureState(tcl))
+        }
+
+        // By now the TV has had a few seconds to find the HDMI-CEC devices; give it a little longer.
+        if (playStation == null) {
+            val found = withContext(Dispatchers.IO) {
+                var devices = cecDevices(tcl)
+                waitFor(6_000L) {
+                    devices = cecDevices(tcl)
+                    devices.any { PlayStationName.containsMatchIn(it.name) }
+                }
+                Log.i(TAG, "CEC devices: " + devices.joinToString { "${it.name}(num=${it.num}, port=${it.port}, type=${it.type})" })
+                devices.firstOrNull { PlayStationName.containsMatchIn(it.name) }
+            }
+            playStation = found
+        }
+        if (playStation != null) {
+            val ps = playStation
+            val on = withContext(Dispatchers.IO) { tcl.call(TclTv.CEC, "cecPowerOnDeviceByNum", ps.num).isSuccess }
+            report.add(0, context.getString(if (on) R.string.game_cec_on else R.string.game_cec_failed))
+            if (ps.port in 1..4 && ps.port != port) {
+                report.add(1, context.getString(R.string.game_cec_other_port, number(ps.port)))
+            }
+        } else {
+            report.add(0, context.getString(R.string.game_cec_missing))
         }
 
         if (!p.contains(KEY_START_WALL)) startTimer(context)
@@ -278,7 +313,8 @@ object GameMode {
         }
         val tcl = TclTv(context)
         val port = p.getInt(KEY_PORT_USED, 1)
-        val hasPicture = p.contains(KEY_GAME_MODE) || p.contains(KEY_MEMC) || p.contains(KEY_NOISE)
+        val hasPicture = p.contains(KEY_GAME_MODE) || p.contains(KEY_PICTURE_MODE) || p.contains(KEY_MEMC) ||
+            p.contains(KEY_NOISE) || p.contains(KEY_FILM)
         var failed = false
 
         // The picture settings belong to the PlayStation's input, so that input must be the current one.
@@ -291,28 +327,41 @@ object GameMode {
         }
 
         withContext(Dispatchers.IO) {
+            // Only what game mode changed is put back.
             if (p.contains(KEY_GAME_MODE)) {
                 val before = p.getBoolean(KEY_GAME_MODE, false)
-                failed = failed or (tcl.call(TclTv.PICTURE, "setPictureGameMode", before).getOrNull() != true)
+                if (tcl.call(TclTv.PICTURE, "getPictureGameMode").getOrNull() != before) {
+                    failed = failed or (tcl.call(TclTv.PICTURE, "setPictureGameMode", before).getOrNull() != true)
+                }
+            }
+            p.getString(KEY_PICTURE_MODE, null)?.let { name ->
+                if (enumName(tcl, "getPictureMode") != name) {
+                    tcl.enumOf("EnTCLPictureMode", name)?.let { tcl.call(TclTv.PICTURE, "setPictureMode", it) }
+                    failed = failed or ((tcl.call(TclTv.PICTURE, "getPictureMode").getOrNull() as? Enum<*>)?.name != name)
+                }
+            }
+            if (p.contains(KEY_FILM)) {
+                val before = p.getBoolean(KEY_FILM, false)
+                if (tcl.call(TclTv.PICTURE, "getPictureFilmModeEnable").getOrNull() != before) {
+                    failed = failed or (tcl.call(TclTv.PICTURE, "setPictureFilmModeEnable", before).getOrNull() != true)
+                }
             }
             p.getString(KEY_MEMC, null)?.let { name ->
-                val level = tcl.enumOf("EnTCLMemcLevel", name)
-                failed = failed or (level == null || tcl.call(TclTv.PICTURE, "setMemcLevel", level).getOrNull() != true)
+                if (enumName(tcl, "getMemcLevel") != name) {
+                    val level = tcl.enumOf("EnTCLMemcLevel", name)
+                    failed = failed or (level == null || tcl.call(TclTv.PICTURE, "setMemcLevel", level).getOrNull() != true)
+                }
             }
             p.getString(KEY_NOISE, null)?.let { name ->
-                val mode = tcl.enumOf("EnTCLPictureNoiseReductionMode", name)
-                failed = failed or (mode == null || tcl.call(TclTv.PICTURE, "setPictureNoiseReduction", mode).getOrNull() != true)
+                if (enumName(tcl, "getPictureNoiseReduction") != name) {
+                    val mode = tcl.enumOf("EnTCLPictureNoiseReductionMode", name)
+                    failed = failed or (mode == null || tcl.call(TclTv.PICTURE, "setPictureNoiseReduction", mode).getOrNull() != true)
+                }
             }
             if (p.contains(KEY_TLINK) && !p.getBoolean(KEY_TLINK, true)) {
                 failed = failed or tcl.call(TclTv.CEC, "setTLinkEnable", false).isFailure
             }
-            Log.i(
-                TAG,
-                "restored: gameMode=${tcl.call(TclTv.PICTURE, "getPictureGameMode").getOrNull()}, " +
-                    "memc=${(tcl.call(TclTv.PICTURE, "getMemcLevel").getOrNull() as? Enum<*>)?.name}, " +
-                    "noise=${(tcl.call(TclTv.PICTURE, "getPictureNoiseReduction").getOrNull() as? Enum<*>)?.name}, " +
-                    "tlink=${tcl.call(TclTv.CEC, "isTLinkEnable").getOrNull()}, failed=$failed",
-            )
+            Log.i(TAG, "restored: " + pictureState(tcl) + ", tlink=${tcl.call(TclTv.CEC, "isTLinkEnable").getOrNull()}, failed=$failed")
         }
 
         stopTimer(context)
@@ -331,6 +380,15 @@ object GameMode {
             delay(1_200L)
             context.startActivity(Intent(context, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
         }
+    }
+
+    /** The name of the enum a picture getter returns, or null. */
+    private fun enumName(tcl: TclTv, method: String): String? = (tcl.call(TclTv.PICTURE, method).getOrNull() as? Enum<*>)?.name
+
+    private fun pictureState(tcl: TclTv): String {
+        return "gameMode=${tcl.call(TclTv.PICTURE, "getPictureGameMode").getOrNull()}, pictureMode=${enumName(tcl, "getPictureMode")}, " +
+            "memc=${enumName(tcl, "getMemcLevel")}, noise=${enumName(tcl, "getPictureNoiseReduction")}, " +
+            "film=${tcl.call(TclTv.PICTURE, "getPictureFilmModeEnable").getOrNull()}"
     }
 
     // ---- The PlayStation's input ----

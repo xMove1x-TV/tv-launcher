@@ -87,6 +87,8 @@
     <string name="game_no_memc">– MEMC: مو موجود في هالشاشة</string>
     <string name="game_no_memc_change">✗ MEMC ما تغيّر</string>
     <string name="game_ok_noise">✓ تقليل التشويش طافي</string>
+    <string name="game_ok_film">✓ وضع الأفلام طافي</string>
+    <string name="game_cec_other_port">البلايستيشن على HDMI %1$s: اختره من وضع التعديل</string>
     <string name="game_no_noise">✗ تقليل التشويش ما تغيّر</string>
     <string name="game_no_allm">– ALLM وVRR: الشاشة ما تدعمها</string>
     <string name="game_cec_on">✓ شغّلنا البلايستيشن (HDMI-CEC)</string>

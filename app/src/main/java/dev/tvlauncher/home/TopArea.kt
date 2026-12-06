@@ -127,7 +127,6 @@ fun TopArea(
                     }
                     ShortcutButton(text = stringResource(R.string.done), onClick = onDone)
                 } else {
-                    if (game.active) ShortcutButton(text = stringResource(R.string.game_normal), onClick = game.onNormal)
                     IconShortcut(
                         LauncherIcons.Game,
                         stringResource(if (game.busy) R.string.game_busy else R.string.game_play),
@@ -153,9 +152,14 @@ fun TopArea(
                     },
                     onClick = game.onPort,
                 )
-            } else if (weather != null || played != null) {
+            } else if (weather != null || played != null || game.active) {
                 Spacer(modifier = Modifier.height(14.dp))
                 Row(verticalAlignment = Alignment.CenterVertically) {
+                    // "Back to normal" sits here, by the play time: in the row above it pushed the settings button off.
+                    if (game.active) {
+                        ShortcutButton(text = stringResource(R.string.game_normal), onClick = game.onNormal)
+                        Spacer(modifier = Modifier.width(18.dp))
+                    }
                     if (played != null) {
                         // The play time, like a clock: "1:05".
                         val number = NumberFormat.getIntegerInstance(locale)
