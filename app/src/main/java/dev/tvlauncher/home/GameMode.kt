@@ -192,7 +192,11 @@ object GameMode {
                 edit.commit()
             }
             Log.i(TAG, "T-Link before: $tlinkBefore")
-            if (tlinkBefore == false) tcl.call(TclTv.CEC, "setTLinkEnable", true)
+            if (tlinkBefore == false) {
+                tcl.call(TclTv.CEC, "setTLinkEnable", true)
+                // Also shows whether the TV takes changes from this app at all.
+                Log.i(TAG, "T-Link after turning it on: " + tcl.call(TclTv.CEC, "isTLinkEnable").getOrNull())
+            }
             cecDevices(tcl)
         }
         var playStation = firstDevices.firstOrNull { PlayStationName.containsMatchIn(it.name) }
@@ -441,8 +445,12 @@ object GameMode {
      */
     private suspend fun waitForPicture(tcl: TclTv) {
         val main = tcl.enumOf("EnTCLWindow", "EN_TCL_MAIN") ?: return
-        val stable = waitFor(8_000L) {
-            (tcl.call(TclTv.COMMON, "getSignalStatus", main).getOrNull() as? Enum<*>)?.name == "EN_TCL_STABLE"
+        var signal: String? = null
+        val settled = waitFor(8_000L) {
+            val now = (tcl.call(TclTv.COMMON, "getSignalStatus", main).getOrNull() as? Enum<*>)?.name
+            if (now != signal) Log.i(TAG, "signal: $now")
+            signal = now
+            now == "EN_TCL_STABLE" || now == "EN_TCL_NO_SIGNAL" || now == "EN_TCL_UNSUPPORTED"
         }
         var last = enumName(tcl, "getPictureMode")
         var sameSince = SystemClock.elapsedRealtime()
@@ -458,7 +466,19 @@ object GameMode {
                 break
             }
         }
-        Log.i(TAG, "signal stable=$stable, picture mode $last")
+        val source = tcl.call(TclTv.COMMON, "getCurrentInputSource").getOrNull()
+        Log.i(TAG, "signal $signal (settled=$settled), video ${videoInfo(tcl)}, source $source, picture mode $last")
+    }
+
+    /** The picture's size and frame rate from TCL, for the log. */
+    private fun videoInfo(tcl: TclTv): String {
+        val info = tcl.call(TclTv.COMMON, "getVideoInfo").getOrNull() ?: return "?"
+        fun field(name: String): Any? = try {
+            info.javaClass.getDeclaredField(name).apply { isAccessible = true }.get(info)
+        } catch (e: Throwable) {
+            null
+        }
+        return "${field("hResolution")}x${field("vResolution")}@${field("frameRate")}"
     }
 
     /** The name of the enum a picture getter returns, or null. */
