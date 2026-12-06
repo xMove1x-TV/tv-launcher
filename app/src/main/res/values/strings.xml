@@ -74,4 +74,30 @@
     <string name="search_voice">Speak</string>
     <string name="search_tv">Search the TV</string>
     <string name="search_empty">No apps found. Try “Search the TV”.</string>
+    <!-- Game mode -->
+    <string name="game_play">Let’s play 🎮</string>
+    <string name="game_normal">Back to normal</string>
+    <string name="game_busy">Getting the game ready…</string>
+    <string name="game_port_auto">PlayStation: auto</string>
+    <string name="game_port">PlayStation: HDMI %1$s</string>
+    <string name="game_report_on">Game mode on HDMI %1$s</string>
+    <string name="game_ok_mode">✓ Game Mode on</string>
+    <string name="game_no_mode">✗ Game Mode could not be changed</string>
+    <string name="game_ok_memc">✓ MEMC off</string>
+    <string name="game_no_memc">– MEMC: not on this TV</string>
+    <string name="game_no_memc_change">✗ MEMC could not be changed</string>
+    <string name="game_ok_noise">✓ Noise reduction off</string>
+    <string name="game_no_noise">✗ Noise reduction could not be changed</string>
+    <string name="game_no_allm">– ALLM and VRR: not supported by this TV</string>
+    <string name="game_cec_on">✓ PlayStation turned on (HDMI-CEC)</string>
+    <string name="game_cec_failed">✗ The PlayStation did not answer HDMI-CEC</string>
+    <string name="game_cec_missing">– PlayStation not found over HDMI-CEC</string>
+    <string name="game_input_failed">✗ Could not switch to the PlayStation’s input</string>
+    <string name="game_restored">Back to normal settings</string>
+    <string name="game_played">You played %1$s</string>
+    <string name="game_restore_failed">Some settings could not be put back</string>
+    <string name="game_break_title">You’ve been playing for %1$s</string>
+    <string name="game_break_text">Time for a short break: rest your eyes for 10 minutes.</string>
+    <string name="game_minutes">%1$s min</string>
+    <string name="game_hours_minutes">%1$s h %2$s min</string>
 </resources>

@@ -32,6 +32,7 @@ import androidx.compose.ui.graphics.Shadow
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -49,6 +50,17 @@ import kotlin.math.roundToInt
 
 private val SoftShadow = Shadow(color = Color.Black.copy(alpha = 0.45f), offset = Offset(0f, 2f), blurRadius = 10f)
 
+/** Game mode in the top bar: the "Let's play" and "Back to normal" buttons, the play time and the port choice. */
+class GameBar(
+    val active: Boolean,
+    val playedMinutes: Int?,
+    val busy: Boolean,
+    val port: Int,
+    val onPlay: () -> Unit,
+    val onNormal: () -> Unit,
+    val onPort: () -> Unit,
+)
+
 /**
  * The top of the home screen: a big thin clock, a greeting, the Gregorian and Hijri (Umm al-Qura)
  * dates, the weather, and the small buttons. In edit mode the buttons become the edit actions.
@@ -62,6 +74,7 @@ fun TopArea(
     showAdd: Boolean,
     showBackground: Boolean,
     canOpenInputs: Boolean,
+    game: GameBar,
     onSearch: () -> Unit,
     onAllApps: () -> Unit,
     onAddApp: () -> Unit,
@@ -114,6 +127,12 @@ fun TopArea(
                     }
                     ShortcutButton(text = stringResource(R.string.done), onClick = onDone)
                 } else {
+                    if (game.active) ShortcutButton(text = stringResource(R.string.game_normal), onClick = game.onNormal)
+                    IconShortcut(
+                        LauncherIcons.Game,
+                        stringResource(if (game.busy) R.string.game_busy else R.string.game_play),
+                        game.onPlay,
+                    )
                     IconShortcut(LauncherIcons.Search, stringResource(R.string.search), onSearch)
                     IconShortcut(LauncherIcons.AllApps, stringResource(R.string.all_apps), onAllApps)
                     if (canOpenInputs) {
@@ -122,21 +141,52 @@ fun TopArea(
                     IconShortcut(LauncherIcons.Settings, stringResource(R.string.settings)) { AppRepository.openSettings(context) }
                 }
             }
-            if (weather != null) {
+            val played = game.playedMinutes
+            if (editing && showBackground) {
+                // The PlayStation's HDMI port, on its own row: the edit buttons fill the row above.
+                Spacer(modifier = Modifier.height(14.dp))
+                ShortcutButton(
+                    text = if (game.port in 1..3) {
+                        stringResource(R.string.game_port, NumberFormat.getIntegerInstance(locale).format(game.port))
+                    } else {
+                        stringResource(R.string.game_port_auto)
+                    },
+                    onClick = game.onPort,
+                )
+            } else if (weather != null || played != null) {
                 Spacer(modifier = Modifier.height(14.dp))
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    WeatherGlyph(weather.sky, night, Modifier.size(30.dp))
-                    Spacer(modifier = Modifier.width(10.dp))
-                    Text(
-                        text = NumberFormat.getIntegerInstance(locale).format(weather.tempC.roundToInt()) + "°",
-                        color = Color.White,
-                        fontSize = 26.sp,
-                        fontWeight = FontWeight.Light,
-                        style = shadowed,
-                    )
+                    if (played != null) {
+                        // The play time, like a clock: "1:05".
+                        val number = NumberFormat.getIntegerInstance(locale)
+                        Text(
+                            text = "🎮 " + number.format(played / 60) + ":" + number.format(played % 60).padStart(2, number.format(0).first()),
+                            color = Color.White,
+                            fontSize = 22.sp,
+                            fontWeight = FontWeight.Medium,
+                            style = shadowed,
+                        )
+                        if (weather != null) Spacer(modifier = Modifier.width(22.dp))
+                    }
+                    if (weather != null) WeatherRow(weather, night, locale, shadowed)
                 }
             }
         }
+    }
+}
+
+@Composable
+private fun WeatherRow(weather: WeatherNow, night: Boolean, locale: Locale, shadowed: TextStyle) {
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        WeatherGlyph(weather.sky, night, Modifier.size(30.dp))
+        Spacer(modifier = Modifier.width(10.dp))
+        Text(
+            text = NumberFormat.getIntegerInstance(locale).format(weather.tempC.roundToInt()) + "°",
+            color = Color.White,
+            fontSize = 26.sp,
+            fontWeight = FontWeight.Light,
+            style = shadowed,
+        )
     }
 }
 

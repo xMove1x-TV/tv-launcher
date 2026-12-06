@@ -74,4 +74,30 @@
     <string name="search_voice">تكلّم</string>
     <string name="search_tv">ابحث في التلفزيون</string>
     <string name="search_empty">ما فيه تطبيق بهذا الاسم. جرّب «ابحث في التلفزيون».</string>
+    <!-- وضع اللعب -->
+    <string name="game_play">يلا نلعب 🎮</string>
+    <string name="game_normal">رجوع للوضع العادي</string>
+    <string name="game_busy">نجهّز اللعب…</string>
+    <string name="game_port_auto">البلايستيشن: تلقائي</string>
+    <string name="game_port">البلايستيشن: HDMI %1$s</string>
+    <string name="game_report_on">وضع اللعب على HDMI %1$s</string>
+    <string name="game_ok_mode">✓ وضع الألعاب شغّال</string>
+    <string name="game_no_mode">✗ وضع الألعاب ما تغيّر</string>
+    <string name="game_ok_memc">✓ MEMC طافي</string>
+    <string name="game_no_memc">– MEMC: مو موجود في هالشاشة</string>
+    <string name="game_no_memc_change">✗ MEMC ما تغيّر</string>
+    <string name="game_ok_noise">✓ تقليل التشويش طافي</string>
+    <string name="game_no_noise">✗ تقليل التشويش ما تغيّر</string>
+    <string name="game_no_allm">– ALLM وVRR: الشاشة ما تدعمها</string>
+    <string name="game_cec_on">✓ شغّلنا البلايستيشن (HDMI-CEC)</string>
+    <string name="game_cec_failed">✗ البلايستيشن ما ردّ على HDMI-CEC</string>
+    <string name="game_cec_missing">– ما لقينا البلايستيشن عبر HDMI-CEC</string>
+    <string name="game_input_failed">✗ ما قدرنا نحوّل لمنفذ البلايستيشن</string>
+    <string name="game_restored">رجعت الإعدادات العادية</string>
+    <string name="game_played">لعبت %1$s</string>
+    <string name="game_restore_failed">بعض الإعدادات ما رجعت</string>
+    <string name="game_break_title">صار لك %1$s تلعب</string>
+    <string name="game_break_text">خذ استراحة قصيرة، وريّح عيونك ١٠ دقايق.</string>
+    <string name="game_minutes">%1$s د</string>
+    <string name="game_hours_minutes">%1$s س و%2$s د</string>
 </resources>

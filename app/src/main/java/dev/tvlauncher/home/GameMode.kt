@@ -1,0 +1,537 @@
+package dev.tvlauncher.home
+
+import android.app.AlarmManager
+import android.app.PendingIntent
+import android.content.BroadcastReceiver
+import android.content.Context
+import android.content.Intent
+import android.content.SharedPreferences
+import android.graphics.drawable.GradientDrawable
+import android.media.tv.TvContract
+import android.media.tv.TvInputInfo
+import android.media.tv.TvInputManager
+import android.os.PowerManager
+import android.os.SystemClock
+import android.util.Log
+import android.util.TypedValue
+import android.view.Gravity
+import android.widget.TextView
+import android.widget.Toast
+import androidx.compose.runtime.mutableStateOf
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import java.text.NumberFormat
+import java.util.Locale
+
+private const val TAG = "TvLauncherGame"
+
+/**
+ * TCL's own TV library (com.tcl.tvmanager, an optional library in the manifest). It exists only on
+ * TCL TVs, so it is called by reflection, and every call may fail: a failure only skips that setting.
+ */
+private class TclTv(context: Context) {
+    private val app = context.applicationContext
+    private val managers = HashMap<String, Any?>()
+
+    private fun manager(name: String): Any? = managers.getOrPut(name) {
+        try {
+            Class.forName("com.tcl.tvmanager.$name").getMethod("getInstance", Context::class.java).invoke(null, app)
+        } catch (e: Throwable) {
+            Log.w(TAG, "$name unavailable: ${rootCause(e)}")
+            null
+        }
+    }
+
+    /** Calls [method] (found by name and number of arguments). A failure is logged and returned. */
+    fun call(managerName: String, method: String, vararg args: Any?): Result<Any?> {
+        val target = manager(managerName) ?: return Result.failure(IllegalStateException("$managerName unavailable"))
+        return try {
+            val m = target.javaClass.methods.first { it.name == method && it.parameterTypes.size == args.size }
+            Result.success(m.invoke(target, *args))
+        } catch (e: Throwable) {
+            Log.w(TAG, "$managerName.$method failed: ${rootCause(e)}")
+            Result.failure(e)
+        }
+    }
+
+    fun enumOf(className: String, name: String): Any? = try {
+        Class.forName("com.tcl.tvmanager.vo.$className").enumConstants?.firstOrNull { (it as Enum<*>).name == name }
+    } catch (e: Throwable) {
+        null
+    }
+
+    private fun rootCause(e: Throwable): String = generateSequence(e) { it.cause }.last().toString()
+
+    companion object {
+        const val PICTURE = "TTvPictureManager"
+        const val COMMON = "TTvCommonManager"
+        const val CEC = "TTvCecManager"
+    }
+}
+
+/** What the launcher shows for game mode. */
+data class GameStatus(
+    /** The game settings are on: "back to normal" can put the saved ones back. */
+    val active: Boolean = false,
+    /** When the play time started, or null when it is not counting (for example after the TV slept). */
+    val startedAt: Long? = null,
+    val busy: Boolean = false,
+    /** The PlayStation's HDMI port chosen by the user, or 0 to find it automatically. */
+    val port: Int = 0,
+)
+
+/**
+ * "Let's play": turns the PlayStation on over HDMI-CEC when it can, switches to its HDMI input, turns
+ * TCL's Game Mode on and the processing that adds delay (MEMC, noise reduction) off, then opens VI
+ * Translator. "Back to normal" puts the saved settings back. A play timer reminds to take a break
+ * after two hours. Nothing runs in the background: only a one-off alarm for the reminder.
+ */
+object GameMode {
+    private const val PREFS = "game"
+    private const val KEY_ACTIVE = "active"
+    private const val KEY_PORT_USED = "port_used"
+    private const val KEY_PORT_CHOICE = "port_choice"
+    private const val KEY_GAME_MODE = "before_game_mode"
+    private const val KEY_MEMC = "before_memc"
+    private const val KEY_NOISE = "before_noise"
+    private const val KEY_TLINK = "before_tlink"
+    private const val KEY_START_WALL = "start_wall"
+    private const val KEY_START_ELAPSED = "start_elapsed"
+    private const val KEY_START_UPTIME = "start_uptime"
+    private const val KEY_LAST_REPORT = "last_report"
+
+    const val VI_TRANSLATOR = "app.vitranslator.tv"
+    private const val TV_APP = "com.tcl.tv"
+    private const val REMIND_AFTER_MS = 2 * 60 * 60_000L
+    private const val REMIND_AGAIN_MS = 30 * 60_000L
+    private val PlayStationName = Regex("(?i)play ?station|^ps ?[2-5]\\b|^ps[2-5]")
+
+    /** Shown by the launcher; updated after every change. */
+    val status = mutableStateOf(GameStatus())
+
+    // Only for the few seconds after a button is pressed, so they finish even when the TV app is in front.
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
+
+    private fun prefs(context: Context): SharedPreferences =
+        context.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+
+    /** Reads the saved state. The play time stops counting if the TV slept or restarted since it started. */
+    fun refresh(context: Context) {
+        val p = prefs(context)
+        if (p.contains(KEY_START_WALL) && sleptSinceStart(p)) {
+            stopTimer(context)
+        }
+        status.value = status.value.copy(
+            active = p.getBoolean(KEY_ACTIVE, false),
+            startedAt = if (p.contains(KEY_START_WALL)) p.getLong(KEY_START_WALL, 0L) else null,
+            port = p.getInt(KEY_PORT_CHOICE, 0),
+        )
+    }
+
+    /** Auto, then HDMI 1, 2 and 3. */
+    fun nextPortChoice(context: Context) {
+        val next = (prefs(context).getInt(KEY_PORT_CHOICE, 0) + 1) % 4
+        prefs(context).edit().putInt(KEY_PORT_CHOICE, next).apply()
+        refresh(context)
+    }
+
+    fun play(context: Context) {
+        if (status.value.busy) return
+        val app = context.applicationContext
+        status.value = status.value.copy(busy = true)
+        scope.launch {
+            try {
+                playNow(app)
+            } catch (e: Throwable) {
+                Log.e(TAG, "play failed", e)
+            } finally {
+                status.value = status.value.copy(busy = false)
+                refresh(app)
+            }
+        }
+    }
+
+    fun backToNormal(context: Context) {
+        if (status.value.busy) return
+        val app = context.applicationContext
+        status.value = status.value.copy(busy = true)
+        scope.launch {
+            try {
+                backToNormalNow(app)
+            } catch (e: Throwable) {
+                Log.e(TAG, "back to normal failed", e)
+            } finally {
+                status.value = status.value.copy(busy = false)
+                refresh(app)
+            }
+        }
+    }
+
+    private suspend fun playNow(context: Context) {
+        val p = prefs(context)
+        val tcl = TclTv(context)
+        val alreadyActive = p.getBoolean(KEY_ACTIVE, false)
+        val report = ArrayList<String>()
+        val edit = p.edit()
+
+        // HDMI-CEC (TCL calls it T-Link) is needed to turn the PlayStation on. It is turned on only for the
+        // game, and "back to normal" turns it off again if it was off.
+        val cecDevices = withContext(Dispatchers.IO) {
+            val tlinkBefore = tcl.call(TclTv.CEC, "isTLinkEnable").getOrNull() as? Boolean
+            if (!alreadyActive) {
+                edit.clear().putBoolean(KEY_ACTIVE, true).putInt(KEY_PORT_CHOICE, p.getInt(KEY_PORT_CHOICE, 0))
+                if (tlinkBefore != null) edit.putBoolean(KEY_TLINK, tlinkBefore)
+                edit.commit()
+            }
+            Log.i(TAG, "T-Link before: $tlinkBefore")
+            if (tlinkBefore == false && tcl.call(TclTv.CEC, "setTLinkEnable", true).isSuccess) {
+                waitFor(8_000L) { cecDevices(tcl).isNotEmpty() }
+            }
+            cecDevices(tcl)
+        }
+        Log.i(TAG, "CEC devices: " + cecDevices.joinToString { "${it.name}(num=${it.num}, port=${it.port}, type=${it.type})" })
+        val playStation = cecDevices.firstOrNull { PlayStationName.containsMatchIn(it.name) }
+
+        val port = choosePort(context, tcl, p, playStation)
+        val inputs = hdmiInputs(context)
+        Log.i(TAG, "HDMI inputs: " + inputs.entries.joinToString { "${it.key}=${it.value}" } + "; using HDMI $port")
+
+        if (playStation != null) {
+            val on = withContext(Dispatchers.IO) { tcl.call(TclTv.CEC, "cecPowerOnDeviceByNum", playStation.num).isSuccess }
+            report += context.getString(if (on) R.string.game_cec_on else R.string.game_cec_failed)
+        } else {
+            report += context.getString(R.string.game_cec_missing)
+        }
+
+        // Switch to the PlayStation's input. The picture settings belong to each input, so they are
+        // changed after the switch.
+        if (!openHdmi(context, inputs[port])) report += context.getString(R.string.game_input_failed)
+        withContext(Dispatchers.IO) { waitForSource(tcl, port) }
+
+        withContext(Dispatchers.IO) {
+            val gameBefore = tcl.call(TclTv.PICTURE, "getPictureGameMode").getOrNull() as? Boolean
+            val memcSupported = tcl.call(TclTv.PICTURE, "isMemcSupport").getOrNull() as? Boolean
+            val memcBefore = (tcl.call(TclTv.PICTURE, "getMemcLevel").getOrNull() as? Enum<*>)?.name
+            val noiseBefore = (tcl.call(TclTv.PICTURE, "getPictureNoiseReduction").getOrNull() as? Enum<*>)?.name
+            val gameSupport = tcl.call(TclTv.PICTURE, "isSupportGameMode").getOrNull()
+            val source = tcl.enumOf("EnTCLInputSource", "EN_TCL_HDMI$port")
+            val edid = source?.let { tcl.call(TclTv.COMMON, "getHdmiEdidVer", it).getOrNull() }
+            val edidSupport = source?.let { tcl.call(TclTv.COMMON, "getHdmiEdidSupport", it).getOrNull() }
+            Log.i(
+                TAG,
+                "before: gameMode=$gameBefore (support=$gameSupport), memc=$memcBefore (support=$memcSupported), " +
+                    "noise=$noiseBefore, edid=$edid (support=$edidSupport)",
+            )
+            if (!alreadyActive) {
+                val e = p.edit().putInt(KEY_PORT_USED, port)
+                if (gameBefore != null) e.putBoolean(KEY_GAME_MODE, gameBefore)
+                if (memcBefore != null && memcSupported == true) e.putString(KEY_MEMC, memcBefore)
+                if (noiseBefore != null) e.putString(KEY_NOISE, noiseBefore)
+                e.commit()
+            }
+
+            val gameOn = tcl.call(TclTv.PICTURE, "setPictureGameMode", true).getOrNull() == true &&
+                tcl.call(TclTv.PICTURE, "getPictureGameMode").getOrNull() == true
+            report += context.getString(if (gameOn) R.string.game_ok_mode else R.string.game_no_mode)
+
+            if (memcSupported == true) {
+                val close = tcl.enumOf("EnTCLMemcLevel", "EN_TCL_MEMC_CLOSE")
+                val off = close != null && tcl.call(TclTv.PICTURE, "setMemcLevel", close).getOrNull() == true
+                report += context.getString(if (off) R.string.game_ok_memc else R.string.game_no_memc_change)
+            } else {
+                report += context.getString(R.string.game_no_memc)
+            }
+
+            val noiseOff = tcl.enumOf("EnTCLPictureNoiseReductionMode", "EN_TCL_NOISE_REDUCTION_OFF")
+            val noiseDone = noiseOff != null && tcl.call(TclTv.PICTURE, "setPictureNoiseReduction", noiseOff).getOrNull() == true
+            report += context.getString(if (noiseDone) R.string.game_ok_noise else R.string.game_no_noise)
+            report += context.getString(R.string.game_no_allm)
+            Log.i(
+                TAG,
+                "after: gameMode=${tcl.call(TclTv.PICTURE, "getPictureGameMode").getOrNull()}, " +
+                    "memc=${(tcl.call(TclTv.PICTURE, "getMemcLevel").getOrNull() as? Enum<*>)?.name}, " +
+                    "noise=${(tcl.call(TclTv.PICTURE, "getPictureNoiseReduction").getOrNull() as? Enum<*>)?.name}",
+            )
+        }
+
+        if (!p.contains(KEY_START_WALL)) startTimer(context)
+        val text = context.getString(R.string.game_report_on, number(port)) + "\n" + report.joinToString("\n")
+        p.edit().putString(KEY_LAST_REPORT, text).apply()
+        Log.i(TAG, text.replace('\n', '|'))
+        showMessage(context, text)
+
+        // VI Translator last, so it opens over the game; Back returns to the game.
+        delay(1_500L)
+        if (!AppRepository.launch(context, VI_TRANSLATOR)) Log.w(TAG, "VI Translator could not be opened")
+    }
+
+    private suspend fun backToNormalNow(context: Context) {
+        val p = prefs(context)
+        val minutes = playedMinutes(context)
+        if (!p.getBoolean(KEY_ACTIVE, false)) {
+            stopTimer(context)
+            return
+        }
+        val tcl = TclTv(context)
+        val port = p.getInt(KEY_PORT_USED, 1)
+        val hasPicture = p.contains(KEY_GAME_MODE) || p.contains(KEY_MEMC) || p.contains(KEY_NOISE)
+        var failed = false
+
+        // The picture settings belong to the PlayStation's input, so that input must be the current one.
+        val current = withContext(Dispatchers.IO) { (tcl.call(TclTv.COMMON, "getCurrentInputSource").getOrNull() as? Enum<*>)?.name }
+        Log.i(TAG, "back to normal: current source $current, game port HDMI $port")
+        var switched = false
+        if (hasPicture && current != "EN_TCL_HDMI$port") {
+            switched = openHdmi(context, hdmiInputs(context)[port])
+            withContext(Dispatchers.IO) { waitForSource(tcl, port) }
+        }
+
+        withContext(Dispatchers.IO) {
+            if (p.contains(KEY_GAME_MODE)) {
+                val before = p.getBoolean(KEY_GAME_MODE, false)
+                failed = failed or (tcl.call(TclTv.PICTURE, "setPictureGameMode", before).getOrNull() != true)
+            }
+            p.getString(KEY_MEMC, null)?.let { name ->
+                val level = tcl.enumOf("EnTCLMemcLevel", name)
+                failed = failed or (level == null || tcl.call(TclTv.PICTURE, "setMemcLevel", level).getOrNull() != true)
+            }
+            p.getString(KEY_NOISE, null)?.let { name ->
+                val mode = tcl.enumOf("EnTCLPictureNoiseReductionMode", name)
+                failed = failed or (mode == null || tcl.call(TclTv.PICTURE, "setPictureNoiseReduction", mode).getOrNull() != true)
+            }
+            if (p.contains(KEY_TLINK) && !p.getBoolean(KEY_TLINK, true)) {
+                failed = failed or tcl.call(TclTv.CEC, "setTLinkEnable", false).isFailure
+            }
+            Log.i(
+                TAG,
+                "restored: gameMode=${tcl.call(TclTv.PICTURE, "getPictureGameMode").getOrNull()}, " +
+                    "memc=${(tcl.call(TclTv.PICTURE, "getMemcLevel").getOrNull() as? Enum<*>)?.name}, " +
+                    "noise=${(tcl.call(TclTv.PICTURE, "getPictureNoiseReduction").getOrNull() as? Enum<*>)?.name}, " +
+                    "tlink=${tcl.call(TclTv.CEC, "isTLinkEnable").getOrNull()}, failed=$failed",
+            )
+        }
+
+        stopTimer(context)
+        // Keep the user's port choice; forget the rest.
+        val choice = p.getInt(KEY_PORT_CHOICE, 0)
+        p.edit().clear().putInt(KEY_PORT_CHOICE, choice).commit()
+
+        val played = minutes?.let { formatDuration(context, it) }
+        val text = buildString {
+            append(context.getString(R.string.game_restored))
+            if (played != null) append("\n").append(context.getString(R.string.game_played, played))
+            if (failed) append("\n").append(context.getString(R.string.game_restore_failed))
+        }
+        showMessage(context, text)
+        if (switched) {
+            delay(1_200L)
+            context.startActivity(Intent(context, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+        }
+    }
+
+    // ---- The PlayStation's input ----
+
+    private class CecDevice(val num: Int, val name: String, val port: Int, val type: Int)
+
+    private fun cecDevices(tcl: TclTv): List<CecDevice> {
+        val list = tcl.call(TclTv.CEC, "getCecDeviceInfo").getOrNull() as? List<*> ?: return emptyList()
+        return list.filterNotNull().map { d ->
+            fun field(name: String): Any? = try {
+                d.javaClass.getDeclaredField(name).apply { isAccessible = true }.get(d)
+            } catch (e: Throwable) {
+                null
+            }
+            val physical = field("devPhyAddr") as? Int ?: 0
+            CecDevice(
+                num = field("devNum") as? Int ?: -1,
+                name = (field("devName") as? String).orEmpty().trim(),
+                port = (physical shr 12) and 0xF,
+                type = field("devType") as? Int ?: -1,
+            )
+        }
+    }
+
+    /** The user's choice; else the PlayStation found over CEC; else the input named "Game"; else the last HDMI input used. */
+    private suspend fun choosePort(context: Context, tcl: TclTv, p: SharedPreferences, playStation: CecDevice?): Int {
+        val choice = p.getInt(KEY_PORT_CHOICE, 0)
+        if (choice in 1..3) return choice
+        if (playStation != null && playStation.port in 1..4) return playStation.port
+        return withContext(Dispatchers.IO) {
+            val game = tcl.enumOf("EnTCLSourceName", "EN_TCL_SOURCE_NAME_GAME")
+            val named = (1..4).firstOrNull { n ->
+                val source = tcl.enumOf("EnTCLInputSource", "EN_TCL_HDMI$n") ?: return@firstOrNull false
+                game != null && tcl.call(TclTv.COMMON, "getInputSourceName", source).getOrNull() == game
+            }
+            val last = (tcl.call(TclTv.COMMON, "getLastestSavedSource").getOrNull() as? Enum<*>)?.name
+                ?.removePrefix("EN_TCL_HDMI")?.toIntOrNull()
+            named ?: last?.takeIf { it in 1..4 } ?: hdmiInputs(context).keys.firstOrNull() ?: 1
+        }
+    }
+
+    /** The TV's HDMI inputs by port number. TCL names them "HDMI 1" and so on; otherwise they are in id order. */
+    private fun hdmiInputs(context: Context): Map<Int, String> {
+        val manager = context.getSystemService(TvInputManager::class.java) ?: return emptyMap()
+        val hdmi = try {
+            manager.tvInputList.filter { it.type == TvInputInfo.TYPE_HDMI }
+        } catch (e: Exception) {
+            emptyList()
+        }
+        val byLabel = HashMap<Int, String>()
+        for (input in hdmi) {
+            val digit = input.loadLabel(context)?.toString()?.firstOrNull { it.isDigit() }?.digitToIntOrNull()
+            if (digit != null && digit !in byLabel) byLabel[digit] = input.id
+        }
+        if (byLabel.size == hdmi.size) return byLabel.toSortedMap()
+        val ordered = hdmi.sortedBy { it.id.substringAfterLast("HW", "").toLongOrNull() ?: Long.MAX_VALUE }
+        return ordered.mapIndexed { index, input -> index + 1 to input.id }.toMap()
+    }
+
+    /** Opens the input in the TV app (com.tcl.tv on this TV), the standard Android TV way. */
+    private fun openHdmi(context: Context, inputId: String?): Boolean {
+        if (inputId == null) return false
+        val intent = Intent(Intent.ACTION_VIEW)
+            .setDataAndType(TvContract.buildChannelUriForPassthroughInput(inputId), TvContract.Channels.CONTENT_ITEM_TYPE)
+            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        if (intent.setPackage(TV_APP).resolveActivity(context.packageManager) == null) intent.setPackage(null)
+        return try {
+            context.startActivity(intent)
+            true
+        } catch (e: Exception) {
+            Log.w(TAG, "could not open $inputId: $e")
+            false
+        }
+    }
+
+    private suspend fun waitForSource(tcl: TclTv, port: Int) {
+        // Without TCL's library there is nothing to wait for: just give the TV app a moment.
+        if (tcl.call(TclTv.COMMON, "getCurrentInputSource").isFailure) {
+            delay(2_500L)
+            return
+        }
+        val ok = waitFor(8_000L) {
+            (tcl.call(TclTv.COMMON, "getCurrentInputSource").getOrNull() as? Enum<*>)?.name == "EN_TCL_HDMI$port"
+        }
+        // Give the TV a moment to finish switching before the picture settings change.
+        delay(if (ok) 800L else 2_000L)
+    }
+
+    private suspend fun waitFor(timeoutMs: Long, check: () -> Boolean): Boolean {
+        val end = SystemClock.elapsedRealtime() + timeoutMs
+        while (SystemClock.elapsedRealtime() < end) {
+            if (check()) return true
+            delay(400L)
+        }
+        return check()
+    }
+
+    // ---- Play time and the break reminder ----
+
+    private fun startTimer(context: Context) {
+        val now = System.currentTimeMillis()
+        prefs(context).edit()
+            .putLong(KEY_START_WALL, now)
+            .putLong(KEY_START_ELAPSED, SystemClock.elapsedRealtime())
+            .putLong(KEY_START_UPTIME, SystemClock.uptimeMillis())
+            .commit()
+        scheduleReminder(context, now + REMIND_AFTER_MS)
+    }
+
+    private fun stopTimer(context: Context) {
+        prefs(context).edit().remove(KEY_START_WALL).remove(KEY_START_ELAPSED).remove(KEY_START_UPTIME).commit()
+        context.getSystemService(AlarmManager::class.java)?.cancel(reminderIntent(context))
+    }
+
+    /** True if the TV restarted, or slept (standby stops the uptime clock but not the elapsed one). */
+    private fun sleptSinceStart(p: SharedPreferences): Boolean {
+        val elapsed = SystemClock.elapsedRealtime() - p.getLong(KEY_START_ELAPSED, 0L)
+        val uptime = SystemClock.uptimeMillis() - p.getLong(KEY_START_UPTIME, 0L)
+        return elapsed < 0 || uptime < 0 || elapsed - uptime > 2 * 60_000L
+    }
+
+    /** Minutes played without a break, or null when the timer is not running. */
+    fun playedMinutes(context: Context): Int? {
+        val p = prefs(context)
+        if (!p.contains(KEY_START_WALL)) return null
+        if (sleptSinceStart(p)) {
+            stopTimer(context)
+            return null
+        }
+        return ((System.currentTimeMillis() - p.getLong(KEY_START_WALL, 0L)) / 60_000L).toInt().coerceAtLeast(0)
+    }
+
+    private fun reminderIntent(context: Context): PendingIntent = PendingIntent.getBroadcast(
+        context,
+        0,
+        Intent(context, GameReminderReceiver::class.java),
+        PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+    )
+
+    // Not a wake-up alarm: a sleeping TV is not woken for it.
+    fun scheduleReminder(context: Context, at: Long) {
+        context.getSystemService(AlarmManager::class.java)?.setExact(AlarmManager.RTC, at, reminderIntent(context))
+    }
+
+    internal fun onReminder(context: Context) {
+        val minutes = playedMinutes(context) ?: return
+        val power = context.getSystemService(PowerManager::class.java)
+        if (power != null && !power.isInteractive) {
+            stopTimer(context)
+            return
+        }
+        val text = context.getString(R.string.game_break_title, formatDuration(context, minutes)) + "\n" +
+            context.getString(R.string.game_break_text)
+        Log.i(TAG, "break reminder after $minutes min")
+        // Three toasts in a row: about ten seconds over the game.
+        repeat(3) { showMessage(context, text) }
+        scheduleReminder(context, System.currentTimeMillis() + REMIND_AGAIN_MS)
+    }
+
+    fun formatDuration(context: Context, minutes: Int): String {
+        val hours = minutes / 60
+        val rest = minutes % 60
+        return if (hours == 0) {
+            context.getString(R.string.game_minutes, number(rest))
+        } else {
+            context.getString(R.string.game_hours_minutes, number(hours), number(rest))
+        }
+    }
+
+    private fun number(n: Int): String = NumberFormat.getIntegerInstance(Locale.getDefault()).format(n)
+
+    /** A large toast in the middle of the screen; it shows over the game too. */
+    private fun showMessage(context: Context, text: String) {
+        val density = context.resources.displayMetrics.density
+        val view = TextView(context).apply {
+            this.text = text
+            setTextColor(android.graphics.Color.WHITE)
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, 22f)
+            setLineSpacing(0f, 1.15f)
+            gravity = Gravity.CENTER
+            runCatching { typeface = context.resources.getFont(R.font.tajawal_medium) }
+            val h = (32 * density).toInt()
+            val v = (20 * density).toInt()
+            setPadding(h, v, h, v)
+            background = GradientDrawable().apply {
+                cornerRadius = 22 * density
+                setColor(0xE6141414.toInt())
+            }
+        }
+        @Suppress("DEPRECATION")
+        Toast(context).apply {
+            setView(view)
+            duration = Toast.LENGTH_LONG
+            setGravity(Gravity.CENTER, 0, 0)
+        }.show()
+    }
+}
+
+/** The break reminder's alarm. It only runs for a moment when the alarm goes off. */
+class GameReminderReceiver : BroadcastReceiver() {
+    override fun onReceive(context: Context, intent: Intent) {
+        GameMode.onReminder(context.applicationContext)
+    }
+}

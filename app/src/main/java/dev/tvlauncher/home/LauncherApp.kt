@@ -104,6 +104,24 @@ private fun Launcher(refreshTick: Int, homeTick: Int, visible: Boolean) {
         }
     }
 
+    // Game mode: its state is read again whenever the launcher shows, and the play time follows the clock.
+    val gameStatus = GameMode.status.value
+    LaunchedEffect(visible) {
+        if (visible) GameMode.refresh(context)
+    }
+    val playedMinutes = remember(now, gameStatus.startedAt) {
+        if (gameStatus.startedAt == null) null else GameMode.playedMinutes(context)
+    }
+    val gameBar = GameBar(
+        active = gameStatus.active,
+        playedMinutes = playedMinutes,
+        busy = gameStatus.busy,
+        port = gameStatus.port,
+        onPlay = { GameMode.play(context) },
+        onNormal = { GameMode.backToNormal(context) },
+        onPort = { GameMode.nextPortChoice(context) },
+    )
+
     var apps by remember { mutableStateOf<List<LaunchableApp>?>(null) }
     var favorites by remember { mutableStateOf<List<String>>(emptyList()) }
     var hidden by remember { mutableStateOf<Set<String>>(emptySet()) }
@@ -222,6 +240,7 @@ private fun Launcher(refreshTick: Int, homeTick: Int, visible: Boolean) {
                         moving = moving,
                         canAddMore = favorites.size < LauncherStore.MAX,
                         canOpenInputs = canOpenInputs,
+                        game = gameBar,
                         homeTick = homeTick,
                         focusTarget = homeFocus,
                         onFocusTargetHandled = { homeFocus = null },
