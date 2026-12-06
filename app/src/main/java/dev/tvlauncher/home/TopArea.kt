@@ -18,12 +18,15 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
@@ -56,6 +59,8 @@ class GameBar(
     val playedMinutes: Int?,
     val busy: Boolean,
     val port: Int,
+    /** The PlayStation's HDMI port while it is on, for the "PlayStation on" notice; else null. */
+    val signalPort: Int?,
     val onPlay: () -> Unit,
     val onNormal: () -> Unit,
     val onPort: () -> Unit,
@@ -91,6 +96,17 @@ fun TopArea(
     val gregorian = SimpleDateFormat(DateFormat.getBestDateTimePattern(locale, "EEEEdMMMM"), locale).format(date)
     val hijri = remember(now / 60_000L) { HijriDate.format(now, locale) }
     val shadowed = LocalTextStyle.current.copy(shadow = SoftShadow)
+
+    // "Back to normal" and the PlayStation notice go away once pressed; the focus then goes to the play
+    // button instead of jumping to the settings button.
+    val playFocus = remember { FocusRequester() }
+    var refocusPlay by remember { mutableStateOf(false) }
+    LaunchedEffect(game.active) {
+        if (refocusPlay) {
+            refocusPlay = false
+            runCatching { playFocus.requestFocus() }
+        }
+    }
 
     Row(
         modifier = Modifier
@@ -131,12 +147,18 @@ fun TopArea(
                         LauncherIcons.Game,
                         stringResource(if (game.busy) R.string.game_busy else R.string.game_play),
                         game.onPlay,
+                        Modifier.focusRequester(playFocus),
                     )
                     IconShortcut(LauncherIcons.Search, stringResource(R.string.search), onSearch)
                     IconShortcut(LauncherIcons.AllApps, stringResource(R.string.all_apps), onAllApps)
                     if (canOpenInputs) {
                         IconShortcut(LauncherIcons.Inputs, stringResource(R.string.inputs)) { AppRepository.openInputs(context) }
                     }
+                    IconShortcut(
+                        LauncherIcons.Speed,
+                        stringResource(if (SpeedUp.busy.value) R.string.speed_busy else R.string.speed_up),
+                        { SpeedUp.run(context) },
+                    )
                     IconShortcut(LauncherIcons.Settings, stringResource(R.string.settings)) { AppRepository.openSettings(context) }
                 }
             }
@@ -152,12 +174,30 @@ fun TopArea(
                     },
                     onClick = game.onPort,
                 )
-            } else if (weather != null || played != null || game.active) {
+            } else if (weather != null || played != null || game.active || game.signalPort != null) {
                 Spacer(modifier = Modifier.height(14.dp))
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     // "Back to normal" sits here, by the play time: in the row above it pushed the settings button off.
                     if (game.active) {
-                        ShortcutButton(text = stringResource(R.string.game_normal), onClick = game.onNormal)
+                        ShortcutButton(
+                            text = stringResource(R.string.game_normal),
+                            onClick = {
+                                refocusPlay = true
+                                game.onNormal()
+                            },
+                        )
+                        Spacer(modifier = Modifier.width(18.dp))
+                    } else if (game.signalPort != null && !editing) {
+                        ShortcutButton(
+                            text = stringResource(
+                                R.string.game_signal,
+                                NumberFormat.getIntegerInstance(locale).format(game.signalPort),
+                            ),
+                            onClick = {
+                                refocusPlay = true
+                                game.onPlay()
+                            },
+                        )
                         Spacer(modifier = Modifier.width(18.dp))
                     }
                     if (played != null) {
@@ -196,11 +236,11 @@ private fun WeatherRow(weather: WeatherNow, night: Boolean, locale: Locale, shad
 
 /** A small round icon button; its name slides out only while it is focused. */
 @Composable
-fun IconShortcut(icon: ImageVector, label: String, onClick: () -> Unit) {
+fun IconShortcut(icon: ImageVector, label: String, onClick: () -> Unit, modifier: Modifier = Modifier) {
     var focused by remember { mutableStateOf(false) }
     Surface(
         onClick = onClick,
-        modifier = Modifier.onFocusChanged { focused = it.isFocused || it.hasFocus },
+        modifier = modifier.onFocusChanged { focused = it.isFocused || it.hasFocus },
         shape = ClickableSurfaceDefaults.shape(shape = RoundedCornerShape(50)),
         scale = ClickableSurfaceDefaults.scale(focusedScale = 1.08f),
         colors = ClickableSurfaceDefaults.colors(

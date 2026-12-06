@@ -103,4 +103,12 @@
     <string name="game_break_text">Time for a short break: rest your eyes for 10 minutes.</string>
     <string name="game_minutes">%1$s min</string>
     <string name="game_hours_minutes">%1$s h %2$s min</string>
+    <string name="game_switch_on">✓ The TV’s Game mode is on</string>
+    <string name="game_switch_off">✗ The TV’s Game mode is off\nTurn it on in the TV settings: System → Game mode</string>
+    <string name="game_signal">🎮 PlayStation on at HDMI %1$s: let’s play</string>
+    <string name="speed_up">Speed up</string>
+    <string name="speed_busy">Speeding up…</string>
+    <string name="speed_done">✓ Sped up\nFreed %1$s MB; %2$s MB free now</string>
+    <string name="speed_already">✓ Memory was already free\n%1$s MB free</string>
+    <string name="speed_failed">✗ Could not speed up</string>
 </resources>

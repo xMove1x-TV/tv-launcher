@@ -6,17 +6,14 @@ import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import android.content.SharedPreferences
-import android.graphics.drawable.GradientDrawable
 import android.media.tv.TvContract
 import android.media.tv.TvInputInfo
 import android.media.tv.TvInputManager
+import android.os.Handler
+import android.os.Looper
 import android.os.PowerManager
 import android.os.SystemClock
 import android.util.Log
-import android.util.TypedValue
-import android.view.Gravity
-import android.widget.TextView
-import android.widget.Toast
 import androidx.compose.runtime.mutableStateOf
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -88,6 +85,7 @@ private class TclTv(context: Context) {
         const val PICTURE = "TTvPictureManager"
         const val COMMON = "TTvCommonManager"
         const val CEC = "TTvCecManager"
+        const val FUNCTION = "TTvFunctionManager"
     }
 }
 
@@ -103,9 +101,9 @@ data class GameStatus(
 )
 
 /**
- * "Let's play": turns the PlayStation on over HDMI-CEC when it can, switches to its HDMI input, turns
- * TCL's Game Mode on and the processing that adds delay (MEMC, noise reduction) off, then opens VI
- * Translator. "Back to normal" puts the saved settings back. A play timer reminds to take a break
+ * "Let's play": turns the PlayStation on over HDMI-CEC when it can, switches to its HDMI input, says
+ * whether TCL's Game mode switch is on, turns the processing that adds delay (MEMC, noise reduction)
+ * off, then opens VI Translator. "Back to normal" puts the saved settings back. A play timer reminds to take a break
  * after two hours. Nothing runs in the background: only a one-off alarm for the reminder.
  */
 object GameMode {
@@ -158,6 +156,39 @@ object GameMode {
         val next = (prefs(context).getInt(KEY_PORT_CHOICE, 0) + 1) % 4
         prefs(context).edit().putInt(KEY_PORT_CHOICE, next).apply()
         refresh(context)
+        checkSignal(context)
+    }
+
+    /** The PlayStation's HDMI port while Android sees it connected, for the "PlayStation on" notice; else null. */
+    val signalPort = mutableStateOf<Int?>(null)
+
+    /**
+     * Follows the state of the HDMI inputs while the launcher is on screen: Android tells when it
+     * changes, so nothing polls and nothing runs in the background. Returns what stops it.
+     */
+    fun watchSignal(context: Context): () -> Unit {
+        val app = context.applicationContext
+        val manager = app.getSystemService(TvInputManager::class.java) ?: return {}
+        val callback = object : TvInputManager.TvInputCallback() {
+            override fun onInputStateChanged(inputId: String, state: Int) = checkSignal(app)
+        }
+        checkSignal(app)
+        val registered = runCatching { manager.registerCallback(callback, Handler(Looper.getMainLooper())) }.isSuccess
+        return { if (registered) manager.unregisterCallback(callback) }
+    }
+
+    /** The chosen port, or on "auto" the first HDMI port with a connected device. */
+    private fun checkSignal(context: Context) {
+        val manager = context.getSystemService(TvInputManager::class.java) ?: return
+        val inputs = hdmiInputs(context)
+        val choice = prefs(context).getInt(KEY_PORT_CHOICE, 0)
+        val ports = if (choice in 1..3) listOf(choice) else inputs.keys.sorted()
+        val port = ports.firstOrNull { n ->
+            val id = inputs[n] ?: return@firstOrNull false
+            runCatching { manager.getInputState(id) }.getOrNull() == TvInputManager.INPUT_STATE_CONNECTED
+        }
+        if (port != signalPort.value) Log.i(TAG, "HDMI signal on port: $port")
+        signalPort.value = port
     }
 
     fun play(context: Context) {
@@ -260,32 +291,41 @@ object GameMode {
             if (!hadPicture) e.putInt(KEY_PORT_USED, port)
             e.commit()
 
-            // Game Mode: TCL's switch where the TV has one; otherwise (this TV) the "Game" picture mode,
-            // in its HDR10 or HLG form when the picture is HDR. Dolby Vision has none.
-            var gameOn = gameSupport != 0 &&
-                tcl.call(TclTv.PICTURE, "setPictureGameMode", true).getOrNull() == true &&
-                tcl.call(TclTv.PICTURE, "getPictureGameMode").getOrNull() == true
-            val hdr = modeBefore != null && (modeBefore.startsWith("EN_TCL_HDR") || modeBefore.startsWith("EN_TCL_HLG") ||
-                modeBefore.startsWith("EN_TCL_DOBLY"))
-            if (!gameOn && modeBefore != null) {
-                val target = when {
-                    modeBefore.startsWith("EN_TCL_HDR10_") -> "EN_TCL_HDR10_GAME"
-                    modeBefore.startsWith("EN_TCL_HLG_") -> "EN_TCL_HLG_GAME"
-                    hdr -> null
-                    else -> "EN_TCL_GAME"
+            // TCL's "Game mode" switch (TCL settings > System > Game mode). This TV takes it only from TCL's
+            // own settings, so it is only read and shown here; while it is on, TCL hides the picture modes.
+            val gameSwitch = tcl.enumOf("EnTCLSpecialMode", "EN_TCL_GAME_MODE")
+                ?.let { tcl.call(TclTv.FUNCTION, "getSpecialModeEnable", it).getOrNull() as? Boolean }
+            Log.i(TAG, "TCL Game mode switch: $gameSwitch")
+            if (gameSwitch != null) {
+                report += context.getString(if (gameSwitch) R.string.game_switch_on else R.string.game_switch_off)
+            } else {
+                // No such switch: TCL's picture Game Mode where the TV has one; otherwise the "Game" picture
+                // mode, in its HDR10 or HLG form when the picture is HDR. Dolby Vision has none.
+                var gameOn = gameSupport != 0 &&
+                    tcl.call(TclTv.PICTURE, "setPictureGameMode", true).getOrNull() == true &&
+                    tcl.call(TclTv.PICTURE, "getPictureGameMode").getOrNull() == true
+                val hdr = modeBefore != null && (modeBefore.startsWith("EN_TCL_HDR") || modeBefore.startsWith("EN_TCL_HLG") ||
+                    modeBefore.startsWith("EN_TCL_DOBLY"))
+                if (!gameOn && modeBefore != null) {
+                    val target = when {
+                        modeBefore.startsWith("EN_TCL_HDR10_") -> "EN_TCL_HDR10_GAME"
+                        modeBefore.startsWith("EN_TCL_HLG_") -> "EN_TCL_HLG_GAME"
+                        hdr -> null
+                        else -> "EN_TCL_GAME"
+                    }
+                    gameOn = modeBefore == target || target != null && setPictureMode(tcl, target)
+                    if (gameOn && target != null && KEY_PICTURE_MODE in fresh && modeBefore != target) {
+                        p.edit().putString(KEY_PICTURE_SET, target).commit()
+                    }
                 }
-                gameOn = modeBefore == target || target != null && setPictureMode(tcl, target)
-                if (gameOn && target != null && KEY_PICTURE_MODE in fresh && modeBefore != target) {
-                    p.edit().putString(KEY_PICTURE_SET, target).commit()
-                }
+                report += context.getString(
+                    when {
+                        gameOn -> R.string.game_ok_mode
+                        hdr -> R.string.game_no_mode_hdr
+                        else -> R.string.game_no_mode
+                    },
+                )
             }
-            report += context.getString(
-                when {
-                    gameOn -> R.string.game_ok_mode
-                    hdr -> R.string.game_no_mode_hdr
-                    else -> R.string.game_no_mode
-                },
-            )
 
             // The setters answer "true" even when the TV ignores them, so every result is read back.
             // (The Game picture mode may already have turned MEMC and noise reduction off.)
@@ -363,7 +403,7 @@ object GameMode {
         val text = context.getString(R.string.game_report_on, number(port)) + "\n" + report.joinToString("\n")
         p.edit().putString(KEY_LAST_REPORT, text).apply()
         Log.i(TAG, text.replace('\n', '|'))
-        showMessage(context, text)
+        showBigMessage(context, text)
 
         // VI Translator last, so it opens over the game; Back returns to the game.
         delay(1_500L)
@@ -453,7 +493,7 @@ object GameMode {
             if (played != null) append("\n").append(context.getString(R.string.game_played, played))
             if (failed) append("\n").append(context.getString(R.string.game_restore_failed))
         }
-        showMessage(context, text)
+        showBigMessage(context, text)
         if (switched) {
             delay(1_200L)
             context.startActivity(Intent(context, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
@@ -694,7 +734,7 @@ object GameMode {
             context.getString(R.string.game_break_text)
         Log.i(TAG, "break reminder after $minutes min")
         // Three toasts in a row: about ten seconds over the game.
-        repeat(3) { showMessage(context, text) }
+        repeat(3) { showBigMessage(context, text) }
         scheduleReminder(context, System.currentTimeMillis() + REMIND_AGAIN_MS)
     }
 
@@ -709,32 +749,6 @@ object GameMode {
     }
 
     private fun number(n: Int): String = NumberFormat.getIntegerInstance(Locale.getDefault()).format(n)
-
-    /** A large toast in the middle of the screen; it shows over the game too. */
-    private fun showMessage(context: Context, text: String) {
-        val density = context.resources.displayMetrics.density
-        val view = TextView(context).apply {
-            this.text = text
-            setTextColor(android.graphics.Color.WHITE)
-            setTextSize(TypedValue.COMPLEX_UNIT_SP, 22f)
-            setLineSpacing(0f, 1.15f)
-            gravity = Gravity.CENTER
-            runCatching { typeface = context.resources.getFont(R.font.tajawal_medium) }
-            val h = (32 * density).toInt()
-            val v = (20 * density).toInt()
-            setPadding(h, v, h, v)
-            background = GradientDrawable().apply {
-                cornerRadius = 22 * density
-                setColor(0xE6141414.toInt())
-            }
-        }
-        @Suppress("DEPRECATION")
-        Toast(context).apply {
-            setView(view)
-            duration = Toast.LENGTH_LONG
-            setGravity(Gravity.CENTER, 0, 0)
-        }.show()
-    }
 }
 
 /** The break reminder's alarm. It only runs for a moment when the alarm goes off. */

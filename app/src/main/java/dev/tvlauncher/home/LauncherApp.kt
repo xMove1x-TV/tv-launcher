@@ -5,6 +5,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
@@ -109,6 +110,11 @@ private fun Launcher(refreshTick: Int, homeTick: Int, visible: Boolean) {
     LaunchedEffect(visible) {
         if (visible) GameMode.refresh(context)
     }
+    // Whether the PlayStation is on, only while the launcher is on screen.
+    DisposableEffect(visible) {
+        val stop = if (visible) GameMode.watchSignal(context) else ({})
+        onDispose { stop() }
+    }
     val playedMinutes = remember(now, gameStatus.startedAt) {
         if (gameStatus.startedAt == null) null else GameMode.playedMinutes(context)
     }
@@ -117,6 +123,7 @@ private fun Launcher(refreshTick: Int, homeTick: Int, visible: Boolean) {
         playedMinutes = playedMinutes,
         busy = gameStatus.busy,
         port = gameStatus.port,
+        signalPort = GameMode.signalPort.value,
         onPlay = { GameMode.play(context) },
         onNormal = { GameMode.backToNormal(context) },
         onPort = { GameMode.nextPortChoice(context) },

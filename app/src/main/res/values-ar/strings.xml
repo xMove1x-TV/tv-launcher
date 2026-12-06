@@ -103,4 +103,12 @@
     <string name="game_break_text">خذ استراحة قصيرة، وريّح عيونك ١٠ دقايق.</string>
     <string name="game_minutes">%1$s د</string>
     <string name="game_hours_minutes">%1$s س و%2$s د</string>
+    <string name="game_switch_on">✓ وضع الألعاب في الشاشة شغّال</string>
+    <string name="game_switch_off">✗ وضع الألعاب في الشاشة طافي\nشغّله من إعدادات الشاشة: النظام ← وضع الألعاب</string>
+    <string name="game_signal">🎮 البلايستيشن شغّال على HDMI %1$s: يلا نلعب</string>
+    <string name="speed_up">تسريع</string>
+    <string name="speed_busy">نسرّع…</string>
+    <string name="speed_done">✓ تم التسريع\nفضّينا %1$s MB، والذاكرة الفاضية الحين %2$s MB</string>
+    <string name="speed_already">✓ الذاكرة مرتاحة أصلاً\nالفاضي %1$s MB</string>
+    <string name="speed_failed">✗ ما قدرنا نسرّع</string>
 </resources>

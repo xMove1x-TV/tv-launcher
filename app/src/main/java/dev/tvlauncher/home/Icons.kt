@@ -86,6 +86,11 @@ object LauncherIcons {
         )
     }
 
+    /** "Speed up": a lightning bolt, drawn here. */
+    val Speed: ImageVector by lazy {
+        icon("M14,2L5,13.5h6L10,22l9,-12h-6l1,-8z")
+    }
+
     private fun icon(path: String): ImageVector =
         ImageVector.Builder(
             defaultWidth = 24.dp,
