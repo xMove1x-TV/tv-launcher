@@ -83,6 +83,7 @@
     <string name="game_report_on">Game mode on HDMI %1$s</string>
     <string name="game_ok_mode">✓ Game Mode on</string>
     <string name="game_no_mode">✗ Game Mode could not be changed</string>
+    <string name="game_no_mode_hdr">✗ The picture is HDR, and this TV has no Game mode for HDR</string>
     <string name="game_ok_memc">✓ MEMC off</string>
     <string name="game_no_memc">– MEMC: not on this TV</string>
     <string name="game_no_memc_change">✗ MEMC could not be changed</string>

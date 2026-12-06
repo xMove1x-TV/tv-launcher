@@ -99,6 +99,7 @@ object GameMode {
     private const val KEY_MEMC = "before_memc"
     private const val KEY_NOISE = "before_noise"
     private const val KEY_PICTURE_MODE = "before_picture_mode"
+    private const val KEY_PICTURE_SET = "game_picture_mode"
     private const val KEY_FILM = "before_film"
     private const val KEY_TLINK = "before_tlink"
     private const val KEY_START_WALL = "start_wall"
@@ -203,7 +204,10 @@ object GameMode {
         // Switch to the PlayStation's input. The picture settings belong to each input, so they are
         // changed after the switch.
         if (!openHdmi(context, inputs[port])) report += context.getString(R.string.game_input_failed)
-        withContext(Dispatchers.IO) { waitForSource(tcl, port) }
+        withContext(Dispatchers.IO) {
+            waitForSource(tcl, port)
+            waitForPicture(tcl)
+        }
 
         withContext(Dispatchers.IO) {
             val gameBefore = tcl.call(TclTv.PICTURE, "getPictureGameMode").getOrNull() as? Boolean
@@ -231,20 +235,31 @@ object GameMode {
             }
 
             // Game Mode: TCL's switch where the TV has one; otherwise (this TV) the "Game" picture mode,
-            // in its HDR10 or HLG form when the picture is HDR.
+            // in its HDR10 or HLG form when the picture is HDR. Dolby Vision has none.
             var gameOn = gameSupport != 0 &&
                 tcl.call(TclTv.PICTURE, "setPictureGameMode", true).getOrNull() == true &&
                 tcl.call(TclTv.PICTURE, "getPictureGameMode").getOrNull() == true
+            val hdr = modeBefore != null && (modeBefore.startsWith("EN_TCL_HDR") || modeBefore.startsWith("EN_TCL_HLG") ||
+                modeBefore.startsWith("EN_TCL_DOBLY"))
             if (!gameOn && modeBefore != null) {
                 val target = when {
                     modeBefore.startsWith("EN_TCL_HDR10_") -> "EN_TCL_HDR10_GAME"
                     modeBefore.startsWith("EN_TCL_HLG_") -> "EN_TCL_HLG_GAME"
+                    hdr -> null
                     else -> "EN_TCL_GAME"
                 }
-                tcl.enumOf("EnTCLPictureMode", target)?.let { tcl.call(TclTv.PICTURE, "setPictureMode", it) }
-                gameOn = (tcl.call(TclTv.PICTURE, "getPictureMode").getOrNull() as? Enum<*>)?.name == target
+                gameOn = modeBefore == target || target != null && setPictureMode(tcl, target)
+                if (gameOn && target != null && !alreadyActive && modeBefore != target) {
+                    p.edit().putString(KEY_PICTURE_SET, target).commit()
+                }
             }
-            report += context.getString(if (gameOn) R.string.game_ok_mode else R.string.game_no_mode)
+            report += context.getString(
+                when {
+                    gameOn -> R.string.game_ok_mode
+                    hdr -> R.string.game_no_mode_hdr
+                    else -> R.string.game_no_mode
+                },
+            )
 
             if (filmBefore == true) {
                 val filmOff = tcl.call(TclTv.PICTURE, "setPictureFilmModeEnable", false).getOrNull() == true
@@ -323,7 +338,10 @@ object GameMode {
         var switched = false
         if (hasPicture && current != "EN_TCL_HDMI$port") {
             switched = openHdmi(context, hdmiInputs(context)[port])
-            withContext(Dispatchers.IO) { waitForSource(tcl, port) }
+            withContext(Dispatchers.IO) {
+                waitForSource(tcl, port)
+                waitForPicture(tcl)
+            }
         }
 
         withContext(Dispatchers.IO) {
@@ -334,10 +352,19 @@ object GameMode {
                     failed = failed or (tcl.call(TclTv.PICTURE, "setPictureGameMode", before).getOrNull() != true)
                 }
             }
-            p.getString(KEY_PICTURE_MODE, null)?.let { name ->
-                if (enumName(tcl, "getPictureMode") != name) {
-                    tcl.enumOf("EnTCLPictureMode", name)?.let { tcl.call(TclTv.PICTURE, "setPictureMode", it) }
-                    failed = failed or ((tcl.call(TclTv.PICTURE, "getPictureMode").getOrNull() as? Enum<*>)?.name != name)
+            // The picture mode goes back only while it is still the Game mode set here: when the signal
+            // changed between SDR and HDR, the TV is on another list of modes, and the user may have
+            // picked another mode by hand.
+            val before = p.getString(KEY_PICTURE_MODE, null)
+            val set = p.getString(KEY_PICTURE_SET, null)
+            if (before != null && set != null) {
+                val now = enumName(tcl, "getPictureMode")
+                if (now == set) {
+                    failed = failed or !setPictureMode(tcl, before)
+                } else {
+                    Log.i(TAG, "picture mode is $now, not $set: left as it is")
+                    // Another mode on the same list was picked by hand; on the other list it could not go back.
+                    failed = failed or !sameRange(now, set)
                 }
             }
             if (p.contains(KEY_FILM)) {
@@ -380,6 +407,58 @@ object GameMode {
             delay(1_200L)
             context.startActivity(Intent(context, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
         }
+    }
+
+    /** Sets the picture mode and waits up to two seconds to see it; then tries TCL's longer form once. */
+    private suspend fun setPictureMode(tcl: TclTv, name: String): Boolean {
+        val mode = tcl.enumOf("EnTCLPictureMode", name) ?: return false
+        tcl.call(TclTv.PICTURE, "setPictureMode", mode)
+        if (waitFor(2_000L) { enumName(tcl, "getPictureMode") == name }) return true
+        val current = tcl.enumOf("EnTCLSourceType", "EN_TCL_SRC_TYPE_CURRENT")
+        val video = tcl.enumOf("EnTCLVideoMode", "EN_TCL_VIDEO_2D")
+        val save = tcl.enumOf("EnTCLActCtrl", "EN_TCL_ACT_EXEC_SAVE")
+        if (current == null || video == null || save == null) return false
+        Log.i(TAG, "setPictureMode($name) did not take; trying the long form")
+        tcl.call(TclTv.PICTURE, "setPictureMode", current, video, mode, save)
+        return waitFor(2_000L) { enumName(tcl, "getPictureMode") == name }
+    }
+
+    /** Both SDR modes, or both from the same HDR list. */
+    private fun sameRange(a: String?, b: String?): Boolean {
+        fun range(m: String?) = when {
+            m == null -> null
+            m.startsWith("EN_TCL_HDR10_") -> "hdr10"
+            m.startsWith("EN_TCL_HLG_") -> "hlg"
+            m.startsWith("EN_TCL_DOBLY") || m == "EN_TCL_HDR" -> "other"
+            else -> "sdr"
+        }
+        return range(a) != null && range(a) == range(b)
+    }
+
+    /**
+     * Waits until the HDMI signal is stable and the TV has picked its picture mode (it moves to the HDR
+     * list about a second after the signal), so a new mode is not undone straight away.
+     */
+    private suspend fun waitForPicture(tcl: TclTv) {
+        val main = tcl.enumOf("EnTCLWindow", "EN_TCL_MAIN") ?: return
+        val stable = waitFor(8_000L) {
+            (tcl.call(TclTv.COMMON, "getSignalStatus", main).getOrNull() as? Enum<*>)?.name == "EN_TCL_STABLE"
+        }
+        var last = enumName(tcl, "getPictureMode")
+        var sameSince = SystemClock.elapsedRealtime()
+        val end = sameSince + 5_000L
+        while (SystemClock.elapsedRealtime() < end) {
+            delay(300L)
+            val now = enumName(tcl, "getPictureMode")
+            if (now != last) {
+                Log.i(TAG, "picture mode moved: $last -> $now")
+                last = now
+                sameSince = SystemClock.elapsedRealtime()
+            } else if (SystemClock.elapsedRealtime() - sameSince >= 1_500L) {
+                break
+            }
+        }
+        Log.i(TAG, "signal stable=$stable, picture mode $last")
     }
 
     /** The name of the enum a picture getter returns, or null. */

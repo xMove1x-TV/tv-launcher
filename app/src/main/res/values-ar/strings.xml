@@ -83,6 +83,7 @@
     <string name="game_report_on">وضع اللعب على HDMI %1$s</string>
     <string name="game_ok_mode">✓ وضع الألعاب شغّال</string>
     <string name="game_no_mode">✗ وضع الألعاب ما تغيّر</string>
+    <string name="game_no_mode_hdr">✗ الصورة HDR، والشاشة ما فيها وضع ألعاب لـ HDR</string>
     <string name="game_ok_memc">✓ MEMC طافي</string>
     <string name="game_no_memc">– MEMC: مو موجود في هالشاشة</string>
     <string name="game_no_memc_change">✗ MEMC ما تغيّر</string>
