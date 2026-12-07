@@ -61,8 +61,10 @@ object Backgrounds {
     private const val FULL_W = 512
     private const val FULL_H = 288
     // The picture keeps more detail than the drawn gradients.
-    private const val PHOTO_W = 960
-    private const val PHOTO_H = 540
+    // Full screen size, one picture pixel per screen pixel, so its fine grain (which hides the banding
+    // of the sky) is not smoothed away by stretching. About 8 MB in memory.
+    private const val PHOTO_W = 1920
+    private const val PHOTO_H = 1080
     private const val PREVIEW_W = 192
     private const val PREVIEW_H = 108
     private const val BACKDROP_W = 48

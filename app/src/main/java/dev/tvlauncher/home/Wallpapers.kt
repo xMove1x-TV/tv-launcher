@@ -51,8 +51,8 @@ import java.util.Locale
  * The game wallpapers for the screensaver and the wall art, and the picture behind the home screen.
  * They are copied to the TV with adb (D:\tv-launcher\media), not built into the app:
  * - /sdcard/Android/data/dev.tvlauncher.home/files/wallpapers: 1920x1080 JPEG pictures.
- * - /sdcard/Android/data/dev.tvlauncher.home/files/home/home.jpg: the home background (960x540,
- *   already blurred and darkened).
+ * - /sdcard/Android/data/dev.tvlauncher.home/files/home/home.jpg: the home background (1920x1080,
+ *   already strongly blurred, darkened and with a fine grain: D:\tv-launcher\tools\make-home-bg.ps1).
  */
 object Wallpapers {
     private val extensions = setOf("jpg", "jpeg", "png", "webp")
