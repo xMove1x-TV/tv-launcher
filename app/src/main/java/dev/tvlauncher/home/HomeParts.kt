@@ -292,7 +292,7 @@ fun PrayerCard(now: Long, city: City, modifier: Modifier = Modifier) {
             .width(262.dp)
             .clip(PanelShape)
             .background(Panel)
-            .padding(start = 17.dp, end = 17.dp, top = 16.dp, bottom = 11.dp),
+            .padding(start = 17.dp, end = 17.dp, top = 18.dp, bottom = 12.dp),
     ) {
         Text(
             text = stringResource(R.string.prayer_next_title, city.name(locale)),
@@ -300,7 +300,7 @@ fun PrayerCard(now: Long, city: City, modifier: Modifier = Modifier) {
             fontSize = 11.5.sp,
             maxLines = 1,
         )
-        Spacer(modifier = Modifier.height(7.dp))
+        Spacer(modifier = Modifier.height(9.dp))
         Text(
             text = stringResource(schedule.next.labelRes) + " " + timeOf(nextIndex),
             color = Color.White,
@@ -308,7 +308,7 @@ fun PrayerCard(now: Long, city: City, modifier: Modifier = Modifier) {
             fontWeight = FontWeight.Bold,
             maxLines = 1,
         )
-        Spacer(modifier = Modifier.height(4.dp))
+        Spacer(modifier = Modifier.height(7.dp))
         Text(text = countdown, color = Gold, fontSize = 13.sp, fontWeight = FontWeight.Medium, maxLines = 1)
         Spacer(modifier = Modifier.height(14.dp))
         Row(
@@ -316,7 +316,7 @@ fun PrayerCard(now: Long, city: City, modifier: Modifier = Modifier) {
                 .fillMaxWidth()
                 .clip(RoundedCornerShape(10.dp))
                 .background(Color.White.copy(alpha = 0.06f))
-                .padding(vertical = 9.dp),
+                .padding(vertical = 11.dp),
         ) {
             Prayer.entries.forEachIndexed { index, prayer ->
                 Column(modifier = Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {

@@ -349,7 +349,7 @@ fun FamilyPhotosScreen() {
     val context = LocalContext.current
     val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl
     val photos = remember { FamilyPhotos.list(context) }
-    val path = remember { FamilyPhotos.folder(context)?.absolutePath.orEmpty() }
+    val path = remember { FamilyPhotos.folder(context)?.absolutePath.orEmpty().replace("/storage/emulated/0/", "/sdcard/") }
     var index by remember { mutableIntStateOf(0) }
     val focus = remember { FocusRequester() }
     val shown by produceState<ImageBitmap?>(initialValue = null, index, photos) {
@@ -391,11 +391,17 @@ fun FamilyPhotosScreen() {
                 Text(text = stringResource(R.string.photos_empty_title), color = Color.White, fontSize = 24.sp, fontWeight = FontWeight.Bold)
                 Spacer(modifier = Modifier.height(10.dp))
                 Text(
-                    text = stringResource(R.string.photos_empty_text, path),
+                    text = stringResource(R.string.photos_empty_text),
                     color = Color.White.copy(alpha = 0.75f),
                     fontSize = 16.sp,
-                    lineHeight = 26.sp,
                     textAlign = TextAlign.Center,
+                )
+                Spacer(modifier = Modifier.height(6.dp))
+                Text(
+                    text = path,
+                    color = Color.White,
+                    fontSize = 15.sp,
+                    style = LocalTextStyle.current.copy(textDirection = androidx.compose.ui.text.style.TextDirection.Ltr),
                 )
             }
         } else {

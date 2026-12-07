@@ -158,8 +158,7 @@
     <string name="message_written">Last message: %1$s</string>
     <string name="family_photos">Family photos</string>
     <string name="photos_empty_title">No photos yet</string>
-    <string name="photos_empty_text">Photos are read from this folder on the TV:
-%1$s</string>
+    <string name="photos_empty_text">Photos are read from this folder on the TV:</string>
     <string name="photos_hint">◀▶ next photo · Back to home</string>
     <string name="game_card">Let’s play</string>
     <string name="game_card_ps">PlayStation on</string>

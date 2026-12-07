@@ -158,8 +158,7 @@
     <string name="message_written">آخر رسالة: %1$s</string>
     <string name="family_photos">صور العائلة</string>
     <string name="photos_empty_title">ما فيه صور للحين</string>
-    <string name="photos_empty_text">الصور تنقرأ من هالمجلد في الشاشة:
-%1$s</string>
+    <string name="photos_empty_text">الصور تنقرأ من هالمجلد في الشاشة:</string>
     <string name="photos_hint">◀▶ الصورة اللي بعدها · رجوع للرئيسية</string>
     <string name="game_card">يلا نلعب</string>
     <string name="game_card_ps">البلايستيشن شغّال</string>
