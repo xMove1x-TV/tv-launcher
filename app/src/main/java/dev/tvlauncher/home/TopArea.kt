@@ -152,14 +152,14 @@ fun TopArea(
                     IconShortcut(LauncherIcons.Search, stringResource(R.string.search), onSearch)
                     IconShortcut(LauncherIcons.AllApps, stringResource(R.string.all_apps), onAllApps)
                     if (canOpenInputs) {
-                        IconShortcut(LauncherIcons.Inputs, stringResource(R.string.inputs)) { AppRepository.openInputs(context) }
+                        IconShortcut(LauncherIcons.Inputs, stringResource(R.string.inputs), onClick = { AppRepository.openInputs(context) })
                     }
                     IconShortcut(
                         LauncherIcons.Speed,
                         stringResource(if (SpeedUp.busy.value) R.string.speed_busy else R.string.speed_up),
                         { SpeedUp.run(context) },
                     )
-                    IconShortcut(LauncherIcons.Settings, stringResource(R.string.settings)) { AppRepository.openSettings(context) }
+                    IconShortcut(LauncherIcons.Settings, stringResource(R.string.settings), onClick = { AppRepository.openSettings(context) })
                 }
             }
             val played = game.playedMinutes

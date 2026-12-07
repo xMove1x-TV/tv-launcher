@@ -23,6 +23,10 @@ jobs:
         with:
           gradle-version: "8.9"
 
+      # Compile errors become annotations, which the GitHub API shows without signing in.
+      - name: Show compile errors as annotations
+        run: echo "::add-matcher::.github/kotlin-errors.json"
+
       - name: Build release APK (unsigned)
         env:
           VERSION_CODE: ${{ github.run_number }}

@@ -197,9 +197,11 @@ fun SearchScreen(
                 },
             )
             if (canUseVoice) {
-                IconShortcut(LauncherIcons.Mic, stringResource(R.string.search_voice)) {
-                    runCatching { voice.launch(AppRepository.voiceIntent(context.getString(R.string.search_hint))) }
-                }
+                IconShortcut(
+                    LauncherIcons.Mic,
+                    stringResource(R.string.search_voice),
+                    onClick = { runCatching { voice.launch(AppRepository.voiceIntent(context.getString(R.string.search_hint))) } },
+                )
             }
             if (canSearchTv) {
                 ShortcutButton(
