@@ -152,12 +152,16 @@ object Sadu {
         val w = 160
         val h = 90
         val bitmap = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
-        draw(Canvas(bitmap), w.toFloat(), h.toFloat(), h / 8f)
+        // Starts at the diamonds, the reddest band, as in the design.
+        val unit = h / 8f
+        val canvas = Canvas(bitmap)
+        canvas.translate(0f, -3f * unit)
+        draw(canvas, w.toFloat(), h + 3f * unit, unit)
         val pixels = IntArray(w * h)
         bitmap.getPixels(pixels, 0, w, 0, 0, w, h)
         repeat(3) { Backgrounds.boxBlur(pixels, w, h, 4) }
         for (row in 0 until h) {
-            val factor = 0.42f - 0.30f * row / (h - 1)
+            val factor = 0.52f - 0.36f * row / (h - 1)
             for (col in 0 until w) {
                 val i = row * w + col
                 pixels[i] = Backgrounds.darken(pixels[i], factor)

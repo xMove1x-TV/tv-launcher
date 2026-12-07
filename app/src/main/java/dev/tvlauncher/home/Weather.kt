@@ -102,7 +102,9 @@ object WeatherService {
 
     /** True when there is no weather yet, it is 30 minutes old, or it belongs to another city. */
     fun needsRefresh(weather: WeatherNow?, now: Long, city: City): Boolean =
-        weather == null || weather.cityId != city.id || now - weather.fetchedAt > REFRESH_MS
+        weather == null || weather.cityId != city.id || now - weather.fetchedAt > REFRESH_MS ||
+            // A reading saved before tomorrow's highest was fetched: get a new one soon.
+            (weather.tomorrowMaxC == null && now - weather.fetchedAt > 5 * 60_000L)
 
     /**
      * The weather if it is for [city] and recent enough to show; anything else is ignored.

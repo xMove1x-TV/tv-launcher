@@ -154,7 +154,7 @@
     <string name="family_message">Family message</string>
     <string name="family_message_empty">No messages yet</string>
     <string name="message_hint">Write a new message…</string>
-    <string name="message_how">Press OK on the field to type, then Enter to save</string>
+    <string name="message_how">Go down to the field and press OK to type, then Enter to save · Back to home</string>
     <string name="message_written">Last message: %1$s</string>
     <string name="family_photos">Family photos</string>
     <string name="photos_empty_title">No photos yet</string>

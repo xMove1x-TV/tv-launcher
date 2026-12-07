@@ -154,7 +154,7 @@
     <string name="family_message">رسالة العائلة</string>
     <string name="family_message_empty">ما فيه رسائل للحين</string>
     <string name="message_hint">اكتب رسالة جديدة…</string>
-    <string name="message_how">اضغط OK على الخانة عشان تكتب، وبعدها Enter للحفظ</string>
+    <string name="message_how">انزل للخانة واضغط OK عشان تكتب، وبعدها Enter للحفظ · رجوع للرئيسية</string>
     <string name="message_written">آخر رسالة: %1$s</string>
     <string name="family_photos">صور العائلة</string>
     <string name="photos_empty_title">ما فيه صور للحين</string>

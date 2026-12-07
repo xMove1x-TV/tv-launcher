@@ -18,7 +18,9 @@ import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
@@ -124,17 +126,18 @@ fun ClockBlock(now: Long, modifier: Modifier = Modifier) {
     val style = shadowed()
     Column(modifier = modifier) {
         Text(text = greeting, color = Color.White, fontSize = 21.sp, fontWeight = FontWeight.Bold, style = style)
-        Spacer(modifier = Modifier.height(2.dp))
+        Spacer(modifier = Modifier.height(4.dp))
         Text(text = line, color = Color.White.copy(alpha = 0.62f), fontSize = 12.5.sp, style = style)
-        Spacer(modifier = Modifier.height(16.dp))
-        Row(verticalAlignment = Alignment.Bottom) {
+        Spacer(modifier = Modifier.height(33.dp))
+        Row {
             Text(
                 text = time,
                 color = Color.White,
-                fontSize = 90.sp,
+                fontSize = 96.sp,
                 fontWeight = FontWeight.Bold,
+                modifier = Modifier.alignByBaseline(),
                 style = style.copy(
-                    lineHeight = 90.sp,
+                    lineHeight = 96.sp,
                     lineHeightStyle = LineHeightStyle(LineHeightStyle.Alignment.Center, LineHeightStyle.Trim.Both),
                 ),
             )
@@ -146,17 +149,17 @@ fun ClockBlock(now: Long, modifier: Modifier = Modifier) {
                     fontSize = 24.sp,
                     fontWeight = FontWeight.Medium,
                     style = style,
-                    modifier = Modifier.padding(bottom = 2.dp),
+                    modifier = Modifier.alignByBaseline(),
                 )
             }
         }
-        Spacer(modifier = Modifier.height(14.dp))
         Text(
             text = if (hijri.isEmpty()) gregorian else "$gregorian · $hijri",
             color = Color.White,
             fontSize = 18.sp,
             fontWeight = FontWeight.Medium,
             style = style,
+            modifier = Modifier.offset(y = (-12).dp),
         )
     }
 }
@@ -170,7 +173,7 @@ private fun ChipSurface(onClick: () -> Unit, content: @Composable (focused: Bool
     Surface(
         onClick = onClick,
         modifier = Modifier
-            .height(28.dp)
+            .height(26.dp)
             .onFocusChanged { focused = it.isFocused || it.hasFocus },
         shape = ClickableSurfaceDefaults.shape(shape = RoundedCornerShape(50)),
         scale = ClickableSurfaceDefaults.scale(focusedScale = 1.08f),
@@ -181,7 +184,7 @@ private fun ChipSurface(onClick: () -> Unit, content: @Composable (focused: Bool
             focusedContentColor = Color(0xFF111111),
         ),
     ) {
-        Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { content(focused) }
+        Box(modifier = Modifier.fillMaxHeight(), contentAlignment = Alignment.Center) { content(focused) }
     }
 }
 
@@ -220,7 +223,7 @@ private fun skyName(sky: Sky): Int = when (sky) {
 fun NetworkChip(online: Boolean) {
     Row(
         modifier = Modifier
-            .height(28.dp)
+            .height(26.dp)
             .clip(RoundedCornerShape(50))
             .background(ChipColor)
             .padding(horizontal = 12.dp),
@@ -289,7 +292,7 @@ fun PrayerCard(now: Long, city: City, modifier: Modifier = Modifier) {
             .width(262.dp)
             .clip(PanelShape)
             .background(Panel)
-            .padding(start = 16.dp, end = 16.dp, top = 13.dp, bottom = 12.dp),
+            .padding(start = 17.dp, end = 17.dp, top = 16.dp, bottom = 11.dp),
     ) {
         Text(
             text = stringResource(R.string.prayer_next_title, city.name(locale)),
@@ -297,35 +300,35 @@ fun PrayerCard(now: Long, city: City, modifier: Modifier = Modifier) {
             fontSize = 11.5.sp,
             maxLines = 1,
         )
-        Spacer(modifier = Modifier.height(3.dp))
+        Spacer(modifier = Modifier.height(7.dp))
         Text(
             text = stringResource(schedule.next.labelRes) + " " + timeOf(nextIndex),
             color = Color.White,
-            fontSize = 27.sp,
+            fontSize = 28.sp,
             fontWeight = FontWeight.Bold,
             maxLines = 1,
         )
+        Spacer(modifier = Modifier.height(4.dp))
         Text(text = countdown, color = Gold, fontSize = 13.sp, fontWeight = FontWeight.Medium, maxLines = 1)
-        Spacer(modifier = Modifier.height(10.dp))
+        Spacer(modifier = Modifier.height(14.dp))
         Row(
             modifier = Modifier
                 .fillMaxWidth()
                 .clip(RoundedCornerShape(10.dp))
                 .background(Color.White.copy(alpha = 0.06f))
-                .padding(vertical = 7.dp),
+                .padding(vertical = 9.dp),
         ) {
             Prayer.entries.forEachIndexed { index, prayer ->
-                val isNext = index == nextIndex
                 Column(modifier = Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
                     Text(
                         text = stringResource(prayer.labelRes),
-                        color = if (isNext) Gold else Color.White.copy(alpha = 0.58f),
+                        color = Color.White.copy(alpha = 0.58f),
                         fontSize = 10.5.sp,
                         maxLines = 1,
                     )
                     Text(
                         text = timeOf(index),
-                        color = if (isNext) Gold else Color.White,
+                        color = Color.White,
                         fontSize = 13.5.sp,
                         fontWeight = FontWeight.Bold,
                         maxLines = 1,
@@ -538,7 +541,7 @@ fun BottomCard(
 ) {
     Surface(
         onClick = onClick,
-        modifier = modifier.height(76.dp),
+        modifier = modifier.height(70.dp),
         shape = ClickableSurfaceDefaults.shape(shape = PanelShape),
         scale = ClickableSurfaceDefaults.scale(focusedScale = 1.04f),
         border = ClickableSurfaceDefaults.border(
@@ -560,7 +563,14 @@ fun BottomCard(
             icon()
             Spacer(modifier = Modifier.width(12.dp))
             Column(modifier = Modifier.weight(1f)) {
-                Text(text = title, fontSize = 14.5.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                // Long occasion names ("Hijri New Year in 200 days") get a slightly smaller title.
+                Text(
+                    text = title,
+                    fontSize = if (title.length > 19) 12.5.sp else 14.sp,
+                    fontWeight = FontWeight.Bold,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
                 Spacer(modifier = Modifier.height(2.dp))
                 Text(
                     text = subtitle,
@@ -579,8 +589,8 @@ fun BottomCard(
 fun IconBox(icon: ImageVector, tint: Color) {
     Box(
         modifier = Modifier
-            .size(42.dp)
-            .clip(RoundedCornerShape(11.dp))
+            .size(38.dp)
+            .clip(RoundedCornerShape(10.dp))
             .background(tint.copy(alpha = 0.18f)),
         contentAlignment = Alignment.Center,
     ) {
@@ -598,8 +608,8 @@ fun IconBox(icon: ImageVector, tint: Color) {
 fun SaduThumb() {
     Canvas(
         modifier = Modifier
-            .size(42.dp)
-            .clip(RoundedCornerShape(9.dp)),
+            .size(38.dp)
+            .clip(RoundedCornerShape(8.dp)),
     ) {
         drawIntoCanvas { Sadu.draw(it.nativeCanvas, size.width, size.height, size.height / 9f) }
     }

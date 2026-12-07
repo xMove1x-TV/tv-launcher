@@ -434,6 +434,8 @@ fun FamilyMessageScreen(message: Pair<String, Long>?, onSave: (String) -> Unit) 
     val focusManager = LocalFocusManager.current
     val keyboard = LocalSoftwareKeyboardController.current
     val fieldFocus = remember { FocusRequester() }
+    val boxFocus = remember { FocusRequester() }
+    var boxFocused by remember { mutableStateOf(false) }
     var fieldFocused by remember { mutableStateOf(false) }
     var okPressed by remember { mutableStateOf(false) }
     var text by remember { mutableStateOf("") }
@@ -450,6 +452,10 @@ fun FamilyMessageScreen(message: Pair<String, Long>?, onSave: (String) -> Unit) 
                 .fillMaxWidth()
                 .weight(1f)
                 .background(Color(0xFF0D1017).copy(alpha = 0.7f), RoundedCornerShape(18.dp))
+                .border(2.dp, Color.White.copy(alpha = if (boxFocused) 0.5f else 0f), RoundedCornerShape(18.dp))
+                .focusRequester(boxFocus)
+                .onFocusChanged { boxFocused = it.isFocused }
+                .focusable()
                 .padding(horizontal = 32.dp, vertical = 24.dp),
             contentAlignment = Alignment.Center,
         ) {
@@ -543,6 +549,6 @@ fun FamilyMessageScreen(message: Pair<String, Long>?, onSave: (String) -> Unit) 
     }
     LaunchedEffect(Unit) {
         withFrameNanos { }
-        runCatching { fieldFocus.requestFocus() }
+        runCatching { boxFocus.requestFocus() }
     }
 }

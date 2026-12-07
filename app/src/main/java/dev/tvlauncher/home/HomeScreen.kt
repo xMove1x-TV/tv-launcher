@@ -74,13 +74,13 @@ private val RecentWidth = 124.dp
 private val RecentHeight = 70.dp
 
 // Where each part sits, from the top of the screen (960 x 540 dp, as in the design).
-private val TopRow = 40.dp
+private val TopRow = 46.dp
 private val ChipsTop = 47.dp
 private val PrayerTop = 120.dp
-private val AppsTitleTop = 308.dp
-private val AppsRowTop = 324.dp
+private val AppsTitleTop = 313.dp
+private val AppsRowTop = 334.dp
 private val RowPadding = 10.dp
-private val BottomTop = 440.dp
+private val BottomTop = 441.dp
 
 private val TextShadow = Shadow(color = Color.Black.copy(alpha = 0.5f), offset = Offset(0f, 2f), blurRadius = 10f)
 
@@ -285,11 +285,12 @@ fun HomeScreen(
                 text = when {
                     moving != null -> stringResource(R.string.move_hint)
                     editing -> stringResource(R.string.edit_hint)
+                    inRecents -> stringResource(R.string.recent_hint)
                     else -> null
                 },
                 modifier = Modifier
                     .align(Alignment.BottomCenter)
-                    .padding(bottom = 8.dp),
+                    .padding(bottom = 3.dp),
             )
         }
         if (showRecents) {
@@ -469,20 +470,34 @@ private fun CardsRow(
                 isMoving = app.packageName == moving,
                 jiggle = jiggle,
                 requester = requesterFor(app.packageName),
+                isFirst = index == 0,
+                isLast = moving != null && index == favorites.lastIndex,
                 onFocused = { onFocused(app.packageName) },
                 onClick = { bounds -> onTileClick(app.packageName, bounds) },
                 onLongClick = { onTileLongClick(app.packageName) },
             )
         }
         if (moving == null) {
-            item(key = "#play") { PlayCard(game = game, modifier = Modifier.focusRequester(playFocus)) }
+            item(key = "#play") {
+                PlayCard(
+                    game = game,
+                    modifier = Modifier
+                        .focusRequester(playFocus)
+                        .focusProperties { if (favorites.isEmpty()) start = FocusRequester.Cancel },
+                )
+            }
             item(key = "#photos") {
                 HomeCard(label = stringResource(R.string.family_photos), gradient = CardColors.Photos, onClick = onPhotos) {
                     CardIcon(LauncherIcons.Photo)
                 }
             }
             item(key = "#all") {
-                HomeCard(label = stringResource(R.string.all_apps), gradient = CardColors.AllApps, onClick = onAllApps) {
+                HomeCard(
+                    label = stringResource(R.string.all_apps),
+                    gradient = CardColors.AllApps,
+                    onClick = onAllApps,
+                    modifier = Modifier.focusProperties { end = FocusRequester.Cancel },
+                ) {
                     CardIcon(LauncherIcons.AllApps)
                 }
             }
@@ -498,6 +513,8 @@ private fun FavoriteCard(
     isMoving: Boolean,
     jiggle: State<Float>?,
     requester: FocusRequester,
+    isFirst: Boolean,
+    isLast: Boolean,
     onFocused: () -> Unit,
     onClick: (Rect?) -> Unit,
     onLongClick: () -> Unit,
@@ -515,6 +532,10 @@ private fun FavoriteCard(
         onFocused = onFocused,
         modifier = Modifier
             .focusRequester(requester)
+            .focusProperties {
+                if (isFirst) start = FocusRequester.Cancel
+                if (isLast) end = FocusRequester.Cancel
+            }
             .onGloballyPositioned { bounds.rect = it.boundsInWindow() }
             .graphicsLayer {
                 rotationZ = if (jiggle != null && !isMoving) jiggle.value * direction else 0f
