@@ -33,6 +33,7 @@ import kotlinx.coroutines.withContext
 
 /** The backgrounds the user can pick. [FromApp] follows the focused app; the others are drawn once. */
 enum class BackgroundStyle(val id: String, val labelRes: Int) {
+    Sadu("sadu", R.string.bg_sadu),
     Weather("weather", R.string.bg_weather),
     Night("night", R.string.bg_night),
     Aurora("aurora", R.string.bg_aurora),
@@ -44,7 +45,7 @@ enum class BackgroundStyle(val id: String, val labelRes: Int) {
     ;
 
     companion object {
-        val Default = Weather
+        val Default = Sadu
 
         fun fromId(id: String?): BackgroundStyle = BackgroundStyle.entries.firstOrNull { it.id == id } ?: Default
     }
@@ -84,12 +85,13 @@ object Backgrounds {
     }
 
     private fun render(style: BackgroundStyle, width: Int, height: Int): ImageBitmap {
+        if (style == BackgroundStyle.Sadu) return Sadu.background(width, height)
         val bitmap = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
         val canvas = Canvas(bitmap)
         val w = width.toFloat()
         val h = height.toFloat()
         when (style) {
-            BackgroundStyle.Night, BackgroundStyle.FromApp, BackgroundStyle.Weather -> {
+            BackgroundStyle.Night, BackgroundStyle.FromApp, BackgroundStyle.Weather, BackgroundStyle.Sadu -> {
                 linear(canvas, w, h, 0xFF1C2A3A, 0xFF0A0E15)
                 blob(canvas, 0.15f * w, 0.10f * h, 0.70f * w, 0xFF2B4A6B, 0.35f)
             }
@@ -180,7 +182,7 @@ object Backgrounds {
         return tiny.asImageBitmap()
     }
 
-    private fun boxBlur(px: IntArray, w: Int, h: Int, r: Int) {
+    internal fun boxBlur(px: IntArray, w: Int, h: Int, r: Int) {
         val n = 2 * r + 1
         val tmp = IntArray(px.size)
         for (y in 0 until h) {
@@ -216,7 +218,7 @@ object Backgrounds {
     private fun luminance(c: Int): Float =
         0.299f * ((c shr 16) and 0xFF) + 0.587f * ((c shr 8) and 0xFF) + 0.114f * (c and 0xFF)
 
-    private fun darken(c: Int, factor: Float): Int {
+    internal fun darken(c: Int, factor: Float): Int {
         val red = (((c shr 16) and 0xFF) * factor).toInt()
         val green = (((c shr 8) and 0xFF) * factor).toInt()
         val blue = ((c and 0xFF) * factor).toInt()

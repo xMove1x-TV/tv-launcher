@@ -91,11 +91,8 @@ object AppRepository {
         val pm = context.packageManager
         val banner = runCatching { app.activity.loadBanner(pm) }.getOrNull()
             ?.toImageBitmap(BANNER_MAX_W, BANNER_MAX_H)
-        val icon = if (banner == null) {
-            runCatching { app.activity.loadIcon(pm) }.getOrNull()?.toImageBitmap(ICON_MAX, ICON_MAX)
-        } else {
-            null
-        }
+        // The home screen's cards show the icon, so it is loaded even when there is a banner.
+        val icon = runCatching { app.activity.loadIcon(pm) }.getOrNull()?.toImageBitmap(ICON_MAX, ICON_MAX)
         return Artwork(banner, icon)
     }
 

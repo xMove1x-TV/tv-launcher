@@ -56,13 +56,13 @@ internal val ScreenPadding = 48.dp
 internal val TileShape = RoundedCornerShape(16.dp)
 private val Accent = Color(0xFF4DA3FF)
 
-private fun isOkKey(keyCode: Int): Boolean =
+internal fun isOkKey(keyCode: Int): Boolean =
     keyCode == NativeKeyEvent.KEYCODE_DPAD_CENTER ||
         keyCode == NativeKeyEvent.KEYCODE_ENTER ||
         keyCode == NativeKeyEvent.KEYCODE_NUMPAD_ENTER
 
 /** Remembers that OK is being held, so the long-press action runs when OK is let go. */
-private class PressFlag {
+internal class PressFlag {
     var longPressed = false
 }
 

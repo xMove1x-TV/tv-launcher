@@ -73,8 +73,14 @@ enum class Sky { Clear, PartlyCloudy, Cloudy, Rain, Thunder, Dust, Fog }
 
 enum class DayPart { Morning, Afternoon, Sunset, Night }
 
-/** The weather as last fetched from Open-Meteo for the city with [cityId]. */
-class WeatherNow(val tempC: Double, val sky: Sky, val fetchedAt: Long, val cityId: String)
+/** The weather as last fetched from Open-Meteo for the city with [cityId], with tomorrow's highest temperature. */
+class WeatherNow(
+    val tempC: Double,
+    val sky: Sky,
+    val fetchedAt: Long,
+    val cityId: String,
+    val tomorrowMaxC: Double? = null,
+)
 
 /** What the weather background shows: the sky and the time of day. */
 data class WeatherScene(val sky: Sky, val part: DayPart) {
@@ -110,7 +116,7 @@ object WeatherService {
         val json = JSONObject(
             get(
                 "https://api.open-meteo.com/v1/forecast?latitude=${city.lat}&longitude=${city.lon}" +
-                    "&current=temperature_2m,weather_code,visibility&timezone=auto",
+                    "&current=temperature_2m,weather_code,visibility&daily=temperature_2m_max&forecast_days=2&timezone=auto",
             ),
         )
         val current = json.getJSONObject("current")
@@ -119,7 +125,14 @@ object WeatherService {
         if ((sky == Sky.Clear || sky == Sky.PartlyCloudy || sky == Sky.Cloudy) && visibility < DUSTY_VISIBILITY_M) {
             sky = Sky.Dust
         }
-        WeatherNow(current.getDouble("temperature_2m"), sky, System.currentTimeMillis(), city.id)
+        val tomorrow = json.optJSONObject("daily")?.optJSONArray("temperature_2m_max")?.optDouble(1, Double.NaN)
+        WeatherNow(
+            current.getDouble("temperature_2m"),
+            sky,
+            System.currentTimeMillis(),
+            city.id,
+            tomorrow?.takeIf { !it.isNaN() },
+        )
     } catch (e: Exception) {
         null
     }

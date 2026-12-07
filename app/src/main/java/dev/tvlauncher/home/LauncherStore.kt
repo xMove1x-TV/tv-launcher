@@ -12,33 +12,52 @@ class LauncherStore(context: Context) {
     }
 
     fun loadBackground(): BackgroundStyle {
-        // The redesign makes the weather the background once; after that the user's choice is kept.
-        if (!prefs.getBoolean(KEY_REDESIGN_1, false)) {
-            prefs.edit().putBoolean(KEY_REDESIGN_1, true).putString(KEY_BACKGROUND, BackgroundStyle.Weather.id).apply()
-            return BackgroundStyle.Weather
+        // Each redesign sets its background once (the weather, then the Sadu weave); after that the
+        // user's choice is kept.
+        if (!prefs.getBoolean(KEY_REDESIGN_2, false)) {
+            prefs.edit()
+                .putBoolean(KEY_REDESIGN_1, true)
+                .putBoolean(KEY_REDESIGN_2, true)
+                .putString(KEY_BACKGROUND, BackgroundStyle.Sadu.id)
+                .apply()
+            return BackgroundStyle.Sadu
         }
         return BackgroundStyle.fromId(prefs.getString(KEY_BACKGROUND, null))
     }
 
     /** The last weather fetched, so the background is right at once after a restart, even offline. */
     fun loadWeather(): WeatherNow? {
-        // "temperature|sky|time|city". Older readings without a city are dropped and fetched again.
+        // "temperature|sky|time|city|tomorrow's highest". Older readings without a city are dropped and
+        // fetched again; without tomorrow's they are kept.
         val parts = prefs.getString(KEY_WEATHER, null)?.split('|') ?: return null
-        if (parts.size != 4) return null
+        if (parts.size != 4 && parts.size != 5) return null
         val temp = parts[0].toDoubleOrNull() ?: return null
         val sky = Sky.entries.firstOrNull { it.name == parts[1] } ?: return null
         val at = parts[2].toLongOrNull() ?: return null
-        return WeatherNow(temp, sky, at, parts[3])
+        return WeatherNow(temp, sky, at, parts[3], parts.getOrNull(4)?.toDoubleOrNull())
     }
 
     fun saveWeather(weather: WeatherNow) {
         prefs.edit()
-            .putString(KEY_WEATHER, "${weather.tempC}|${weather.sky.name}|${weather.fetchedAt}|${weather.cityId}")
+            .putString(
+                KEY_WEATHER,
+                "${weather.tempC}|${weather.sky.name}|${weather.fetchedAt}|${weather.cityId}|${weather.tomorrowMaxC ?: ""}",
+            )
             .apply()
     }
 
     fun saveBackground(style: BackgroundStyle) {
         prefs.edit().putString(KEY_BACKGROUND, style.id).apply()
+    }
+
+    /** The family message on the home screen and when it was written, or null. */
+    fun loadFamilyMessage(): Pair<String, Long>? {
+        val text = prefs.getString(KEY_MESSAGE, null)?.takeIf { it.isNotBlank() } ?: return null
+        return text to prefs.getLong(KEY_MESSAGE + "_at", 0L)
+    }
+
+    fun saveFamilyMessage(text: String) {
+        prefs.edit().putString(KEY_MESSAGE, text.trim()).putLong(KEY_MESSAGE + "_at", System.currentTimeMillis()).apply()
     }
 
     /** The city the user picked, or the one for the TV's time zone. */
@@ -88,6 +107,8 @@ class LauncherStore(context: Context) {
         private const val KEY_HIDDEN = "hidden"
         private const val KEY_BACKGROUND = "background"
         private const val KEY_REDESIGN_1 = "redesign_1"
+        private const val KEY_REDESIGN_2 = "redesign_2"
+        private const val KEY_MESSAGE = "family_message"
         private const val KEY_WEATHER = "weather"
         private const val KEY_CITY = "city"
         private const val KEY_RECENTS = "recents"
