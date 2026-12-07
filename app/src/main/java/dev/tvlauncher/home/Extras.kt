@@ -272,14 +272,16 @@ fun AdhkarScreen(morning: Boolean) {
 
 // ---- Wall art ----
 
-/** The Sadu weave on the whole screen. OK or Back goes home. */
+/**
+ * The game wallpapers in a random order (the same as the screensaver), or the Sadu weave when there are
+ * none. OK or Back goes home.
+ */
 @Composable
 fun WallArtScreen(onExit: () -> Unit) {
     val focus = remember { FocusRequester() }
-    Canvas(
+    Box(
         modifier = Modifier
             .fillMaxSize()
-            .background(Color(0xFF1A1313))
             .focusRequester(focus)
             .onKeyEvent { event ->
                 val native = event.nativeKeyEvent
@@ -292,11 +294,19 @@ fun WallArtScreen(onExit: () -> Unit) {
             }
             .focusable(),
     ) {
-        drawIntoCanvas { Sadu.draw(it.nativeCanvas, size.width, size.height, size.height / 22f) }
+        WallpaperSlideshow(clock = false, fallback = { SaduWall() })
     }
     LaunchedEffect(Unit) {
         withFrameNanos { }
         runCatching { focus.requestFocus() }
+    }
+}
+
+/** The Sadu weave on the whole screen. */
+@Composable
+fun SaduWall() {
+    Canvas(modifier = Modifier.fillMaxSize().background(Color(0xFF1A1313))) {
+        drawIntoCanvas { Sadu.draw(it.nativeCanvas, size.width, size.height, size.height / 22f) }
     }
 }
 

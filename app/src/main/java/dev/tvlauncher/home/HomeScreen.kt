@@ -359,6 +359,8 @@ private fun Chips(
     Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
         WeatherChip(weather = weather, city = city, night = night, onClick = onCity)
         NetworkChip(online = online)
+        // One press: straight to the PlayStation's HDMI input.
+        IconChip(LauncherIcons.Game, stringResource(R.string.ps_button), { GameMode.openPlayStation(context) })
         IconChip(LauncherIcons.Search, stringResource(R.string.search), onSearch)
         if (canOpenInputs) {
             IconChip(LauncherIcons.Inputs, stringResource(R.string.inputs), { AppRepository.openInputs(context) })
@@ -613,7 +615,7 @@ private fun BottomCards(
             subtitle = stringResource(R.string.wall_art_sub),
             onClick = { if (!editing) onWallArt() },
             modifier = cardModifier,
-        ) { SaduThumb() }
+        ) { WallArtThumb() }
         val current = occasions.getOrNull(occasion % maxOf(1, occasions.size))
         BottomCard(
             title = if (current != null) occasionText(current) else "",

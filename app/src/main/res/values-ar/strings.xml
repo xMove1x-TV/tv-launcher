@@ -107,6 +107,9 @@
     <string name="game_switch_off">✗ وضع الألعاب في الشاشة طافي\nشغّله من إعدادات الشاشة: النظام ← وضع الألعاب</string>
     <string name="game_signal">🎮 البلايستيشن شغّال على HDMI %1$s: يلا نلعب</string>
     <string name="speed_up">تسريع</string>
+    <string name="ps_button">السوني</string>
+    <string name="ps_failed">ما قدرت أحوّل لـ HDMI %1$s</string>
+    <string name="dream_name">خلفيات الألعاب</string>
     <string name="speed_busy">نسرّع…</string>
     <string name="speed_done">✓ تم التسريع\nفضّينا %1$s MB، والذاكرة الفاضية الحين %2$s MB</string>
     <string name="speed_already">✓ الذاكرة مرتاحة أصلاً\nالفاضي %1$s MB</string>
@@ -137,7 +140,7 @@
     <string name="adhkar_sub">دقيقتين مع الذكر</string>
     <string name="adhkar_hint">اضغط OK على الذكر عشان تعدّ · رجوع للرئيسية</string>
     <string name="wall_art">اللوحة الجدارية</string>
-    <string name="wall_art_sub">نسيج السدو</string>
+    <string name="wall_art_sub">خلفيات الألعاب</string>
     <string name="occ_next">OK للمناسبة التالية</string>
     <string name="occ_ramadan">رمضان</string>
     <string name="occ_eid_fitr">عيد الفطر</string>
@@ -167,5 +170,6 @@
     <string name="hint_open">للفتح</string>
     <string name="hint_back">رجوع</string>
     <string name="hint_wall">اللوحة الجدارية</string>
+    <string name="bg_photo">غروب المدينة</string>
     <string name="bg_sadu">السدو</string>
 </resources>

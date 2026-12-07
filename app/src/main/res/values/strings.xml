@@ -107,6 +107,9 @@
     <string name="game_switch_off">✗ The TV’s Game mode is off\nTurn it on in the TV settings: System → Game mode</string>
     <string name="game_signal">🎮 PlayStation on at HDMI %1$s: let’s play</string>
     <string name="speed_up">Speed up</string>
+    <string name="ps_button">PlayStation</string>
+    <string name="ps_failed">Could not switch to HDMI %1$s</string>
+    <string name="dream_name">Game wallpapers</string>
     <string name="speed_busy">Speeding up…</string>
     <string name="speed_done">✓ Sped up\nFreed %1$s MB; %2$s MB free now</string>
     <string name="speed_already">✓ Memory was already free\n%1$s MB free</string>
@@ -137,7 +140,7 @@
     <string name="adhkar_sub">Two minutes of dhikr</string>
     <string name="adhkar_hint">Press OK on a dhikr to count · Back to home</string>
     <string name="wall_art">Wall art</string>
-    <string name="wall_art_sub">Sadu weave</string>
+    <string name="wall_art_sub">Game wallpapers</string>
     <string name="occ_next">OK for the next occasion</string>
     <string name="occ_ramadan">Ramadan</string>
     <string name="occ_eid_fitr">Eid al-Fitr</string>
@@ -167,5 +170,6 @@
     <string name="hint_open">to open</string>
     <string name="hint_back">Back</string>
     <string name="hint_wall">wall art</string>
+    <string name="bg_photo">City sunset</string>
     <string name="bg_sadu">Sadu</string>
 </resources>

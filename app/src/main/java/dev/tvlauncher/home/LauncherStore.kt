@@ -12,15 +12,16 @@ class LauncherStore(context: Context) {
     }
 
     fun loadBackground(): BackgroundStyle {
-        // Each redesign sets its background once (the weather, then the Sadu weave); after that the
-        // user's choice is kept.
-        if (!prefs.getBoolean(KEY_REDESIGN_2, false)) {
+        // Each redesign sets its background once (the weather, then the Sadu weave, then the user's
+        // picture); after that the user's choice is kept.
+        if (!prefs.getBoolean(KEY_PHOTO_BACKGROUND, false)) {
             prefs.edit()
                 .putBoolean(KEY_REDESIGN_1, true)
                 .putBoolean(KEY_REDESIGN_2, true)
-                .putString(KEY_BACKGROUND, BackgroundStyle.Sadu.id)
+                .putBoolean(KEY_PHOTO_BACKGROUND, true)
+                .putString(KEY_BACKGROUND, BackgroundStyle.Photo.id)
                 .apply()
-            return BackgroundStyle.Sadu
+            return BackgroundStyle.Photo
         }
         return BackgroundStyle.fromId(prefs.getString(KEY_BACKGROUND, null))
     }
@@ -106,6 +107,7 @@ class LauncherStore(context: Context) {
         private const val KEY_FAVORITES = "favorites"
         private const val KEY_HIDDEN = "hidden"
         private const val KEY_BACKGROUND = "background"
+        private const val KEY_PHOTO_BACKGROUND = "photo_background"
         private const val KEY_REDESIGN_1 = "redesign_1"
         private const val KEY_REDESIGN_2 = "redesign_2"
         private const val KEY_MESSAGE = "family_message"

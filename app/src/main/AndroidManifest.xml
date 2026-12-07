@@ -38,6 +38,21 @@
         <receiver android:name=".GameReminderReceiver" android:exported="false" />
 
         <!--
+            The screensaver: the game wallpapers with the time. Chosen as the TV's screensaver with adb
+            (settings put secure screensaver_components dev.tvlauncher.home/.WallpaperDream).
+        -->
+        <service
+            android:name=".WallpaperDream"
+            android:exported="true"
+            android:label="@string/dream_name"
+            android:permission="android.permission.BIND_DREAM_SERVICE">
+            <intent-filter>
+                <action android:name="android.service.dreams.DreamService" />
+                <category android:name="android.intent.category.DEFAULT" />
+            </intent-filter>
+        </service>
+
+        <!--
             Phase 4 (approved by the user): the activity can also be the TV's home screen.
             Android TV Home has priority 2, so it still wins until it is disabled for user 0.
             D:\tv-launcher\restore-home.cmd turns it back on.

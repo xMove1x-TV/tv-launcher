@@ -33,6 +33,7 @@ import kotlinx.coroutines.withContext
 
 /** The backgrounds the user can pick. [FromApp] follows the focused app; the others are drawn once. */
 enum class BackgroundStyle(val id: String, val labelRes: Int) {
+    Photo("photo", R.string.bg_photo),
     Sadu("sadu", R.string.bg_sadu),
     Weather("weather", R.string.bg_weather),
     Night("night", R.string.bg_night),
@@ -45,7 +46,7 @@ enum class BackgroundStyle(val id: String, val labelRes: Int) {
     ;
 
     companion object {
-        val Default = Sadu
+        val Default = Photo
 
         fun fromId(id: String?): BackgroundStyle = BackgroundStyle.entries.firstOrNull { it.id == id } ?: Default
     }
@@ -59,6 +60,9 @@ enum class BackgroundStyle(val id: String, val labelRes: Int) {
 object Backgrounds {
     private const val FULL_W = 512
     private const val FULL_H = 288
+    // The picture keeps more detail than the drawn gradients.
+    private const val PHOTO_W = 960
+    private const val PHOTO_H = 540
     private const val PREVIEW_W = 192
     private const val PREVIEW_H = 108
     private const val BACKDROP_W = 48
@@ -73,7 +77,9 @@ object Backgrounds {
 
     /** The background for the whole screen. Call it off the main thread. */
     fun full(style: BackgroundStyle): ImageBitmap =
-        synchronized(fullCache) { fullCache.getOrPut(style) { render(style, FULL_W, FULL_H) } }
+        synchronized(fullCache) {
+            fullCache.getOrPut(style) { if (style == BackgroundStyle.Photo) render(style, PHOTO_W, PHOTO_H) else render(style, FULL_W, FULL_H) }
+        }
 
     /** A small picture for the background picker. Call it off the main thread. */
     fun preview(style: BackgroundStyle): ImageBitmap =
@@ -85,13 +91,22 @@ object Backgrounds {
     }
 
     private fun render(style: BackgroundStyle, width: Int, height: Int): ImageBitmap {
+        if (style == BackgroundStyle.Photo) {
+            // The user's picture (already cropped, blurred and darkened on the laptop); the Sadu weave
+            // until it is copied to the TV.
+            val photo = Wallpapers.homeFile?.takeIf { it.isFile }?.let { Wallpapers.load(it, width, height) }
+            if (photo != null) {
+                return (if (photo.width > 2 * width) Bitmap.createScaledBitmap(photo, width * 2, height * 2, true) else photo).asImageBitmap()
+            }
+            return Sadu.background(width, height)
+        }
         if (style == BackgroundStyle.Sadu) return Sadu.background(width, height)
         val bitmap = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
         val canvas = Canvas(bitmap)
         val w = width.toFloat()
         val h = height.toFloat()
         when (style) {
-            BackgroundStyle.Night, BackgroundStyle.FromApp, BackgroundStyle.Weather, BackgroundStyle.Sadu -> {
+            BackgroundStyle.Night, BackgroundStyle.FromApp, BackgroundStyle.Weather, BackgroundStyle.Sadu, BackgroundStyle.Photo -> {
                 linear(canvas, w, h, 0xFF1C2A3A, 0xFF0A0E15)
                 blob(canvas, 0.15f * w, 0.10f * h, 0.70f * w, 0xFF2B4A6B, 0.35f)
             }

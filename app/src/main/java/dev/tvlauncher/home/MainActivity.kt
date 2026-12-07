@@ -32,6 +32,7 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         BootSignals.sendIfNeeded(this)
+        Wallpapers.init(this)
         setContent {
             LauncherApp(refreshTick = refreshTick.intValue, homeTick = homeTick.intValue, visible = visible.value)
         }

@@ -159,6 +159,20 @@ object GameMode {
         checkSignal(context)
     }
 
+    /**
+     * The "PlayStation" button: switches straight to its HDMI input (the port chosen in edit mode, or
+     * HDMI 1 on "auto"). Nothing else changes: no picture settings, no timer.
+     */
+    fun openPlayStation(context: Context) {
+        val choice = prefs(context).getInt(KEY_PORT_CHOICE, 0)
+        val port = if (choice in 1..3) choice else 1
+        val inputs = hdmiInputs(context)
+        Log.i(TAG, "PlayStation button: HDMI $port (${inputs[port]})")
+        if (!openHdmi(context, inputs[port])) {
+            showBigMessage(context, context.getString(R.string.ps_failed, number(port)))
+        }
+    }
+
     /** The PlayStation's HDMI port while Android sees it connected, for the "PlayStation on" notice; else null. */
     val signalPort = mutableStateOf<Int?>(null)
 
