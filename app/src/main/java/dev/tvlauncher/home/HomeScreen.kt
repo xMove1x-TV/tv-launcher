@@ -406,6 +406,7 @@ private fun EditButtons(
  * The favorites as colored cards, then "Let's play", family photos and all apps. Scrolls sideways.
  * While a favorite is being moved, the arrows move it instead of the focus.
  */
+@OptIn(ExperimentalComposeUiApi::class)
 @Composable
 private fun CardsRow(
     favorites: List<LaunchableApp>,
@@ -505,6 +506,7 @@ private fun CardsRow(
     }
 }
 
+@OptIn(ExperimentalComposeUiApi::class)
 @Composable
 private fun FavoriteCard(
     app: LaunchableApp,
