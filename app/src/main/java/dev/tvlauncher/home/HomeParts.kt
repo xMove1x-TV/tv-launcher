@@ -351,7 +351,7 @@ fun HomeCard(
     onLongClick: (() -> Unit)? = null,
     highlight: Boolean = false,
     onFocused: () -> Unit = {},
-    corner: (@Composable BoxScope.() -> Unit)? = null,
+    dot: Boolean = false,
     content: @Composable BoxScope.() -> Unit,
 ) {
     var focused by remember { mutableStateOf(false) }
@@ -412,7 +412,7 @@ fun HomeCard(
                 contentAlignment = Alignment.Center,
             ) {
                 content()
-                corner?.invoke(this)
+                if (dot) SignalDot()
             }
         }
         Spacer(modifier = Modifier.height(8.dp))

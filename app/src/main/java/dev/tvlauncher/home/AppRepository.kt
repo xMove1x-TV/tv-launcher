@@ -11,6 +11,8 @@ import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.drawable.BitmapDrawable
 import android.graphics.drawable.Drawable
+import android.net.ConnectivityManager
+import android.net.NetworkCapabilities
 import android.os.Bundle
 import android.provider.Settings
 import android.speech.RecognizerIntent
@@ -117,6 +119,15 @@ object AppRepository {
     }
 
     fun openSettings(context: Context): Boolean = start(context, Intent(Settings.ACTION_SETTINGS))
+
+    /** Whether the TV has a network with internet, for the "Connected" chip. */
+    fun isOnline(context: Context): Boolean = try {
+        val manager = context.getSystemService(ConnectivityManager::class.java)
+        val caps = manager?.getNetworkCapabilities(manager.activeNetwork)
+        caps != null && caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET)
+    } catch (e: Exception) {
+        false
+    }
 
     /** The standard Android TV "inputs" screen (HDMI and other sources). On this TCL it is TCL's source menu. */
     fun canOpenInputs(context: Context): Boolean =

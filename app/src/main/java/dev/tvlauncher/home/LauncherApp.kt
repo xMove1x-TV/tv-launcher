@@ -26,7 +26,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
 import java.util.Calendar
 
-private enum class Screen { Home, AllApps, AddFavorite, Background, City, Search }
+private enum class Screen { Home, AllApps, AddFavorite, Background, City, Search, Adhkar, WallArt, Photos, Message }
 
 private const val RecentsShown = 6
 
@@ -143,6 +143,10 @@ private fun Launcher(refreshTick: Int, homeTick: Int, visible: Boolean) {
     var background by remember { mutableStateOf(store.loadBackground()) }
     var previewBackground by remember { mutableStateOf<BackgroundStyle?>(null) }
     var backdropApp by remember { mutableStateOf<LaunchableApp?>(null) }
+    var familyMessage by remember { mutableStateOf(store.loadFamilyMessage()) }
+    var adhkarMorning by remember { mutableStateOf(false) }
+    // Read again every minute and whenever the launcher shows; a cheap call, nothing runs in the background.
+    val online = remember(now, visible) { AppRepository.isOnline(context) }
 
     LaunchedEffect(refreshTick) {
         val loaded = withContext(Dispatchers.IO) {
@@ -219,7 +223,7 @@ private fun Launcher(refreshTick: Int, homeTick: Int, visible: Boolean) {
             editing -> {
                 editing = false
             }
-            else -> Unit // Back does nothing on the home screen, like Apple TV.
+            else -> screen = Screen.WallArt // Back on the home screen shows the wall art.
         }
     }
 
@@ -243,6 +247,8 @@ private fun Launcher(refreshTick: Int, homeTick: Int, visible: Boolean) {
                         city = city,
                         weather = usableWeather,
                         night = part == DayPart.Night,
+                        online = online,
+                        familyMessage = familyMessage,
                         editing = editing,
                         moving = moving,
                         canAddMore = favorites.size < LauncherStore.MAX,
@@ -280,6 +286,13 @@ private fun Launcher(refreshTick: Int, homeTick: Int, visible: Boolean) {
                         onRecentClick = { pkg, bounds -> openApp(pkg, bounds) },
                         onSearch = { screen = Screen.Search },
                         onAllApps = { screen = Screen.AllApps },
+                        onPhotos = { screen = Screen.Photos },
+                        onAdhkar = { morning ->
+                            adhkarMorning = morning
+                            screen = Screen.Adhkar
+                        },
+                        onWallArt = { screen = Screen.WallArt },
+                        onMessage = { screen = Screen.Message },
                         onAddApp = { screen = Screen.AddFavorite },
                         onBackground = { screen = Screen.Background },
                         onCity = { screen = Screen.City },
@@ -363,6 +376,16 @@ private fun Launcher(refreshTick: Int, homeTick: Int, visible: Boolean) {
                         artCache = artCache,
                         onOpen = { app -> openApp(app.packageName) },
                         onFocusedApp = { followApp(it) },
+                    )
+                    Screen.Adhkar -> AdhkarScreen(morning = adhkarMorning)
+                    Screen.WallArt -> WallArtScreen(onExit = { screen = Screen.Home })
+                    Screen.Photos -> FamilyPhotosScreen()
+                    Screen.Message -> FamilyMessageScreen(
+                        message = familyMessage,
+                        onSave = { text ->
+                            store.saveFamilyMessage(text)
+                            familyMessage = store.loadFamilyMessage()
+                        },
                     )
                 }
             }

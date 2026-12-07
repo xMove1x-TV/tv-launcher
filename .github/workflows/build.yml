@@ -62,6 +62,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           gh release create "build-${{ github.run_number }}" out/tv-launcher.apk \
+            --target "${{ github.sha }}" \
             --title "Build ${{ github.run_number }}" \
             --notes "Built from ${{ github.sha }}" \
             --latest

@@ -7,6 +7,9 @@
     <!-- Only for the weather (Open-Meteo); nothing else in the launcher uses the internet. -->
     <uses-permission android:name="android.permission.INTERNET" />
 
+    <!-- The "Connected" chip on the home screen: only reads whether there is a network. -->
+    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
+
     <!-- The "Speed up" button: closes apps left in the background, only when it is pressed. -->
     <uses-permission android:name="android.permission.KILL_BACKGROUND_PROCESSES" />
 
