@@ -109,6 +109,8 @@
     <string name="speed_up">تسريع</string>
     <string name="ps_button">السوني</string>
     <string name="ps_failed">ما قدرت أحوّل لـ HDMI %1$s</string>
+    <string name="stop_translation">إيقاف الترجمة</string>
+    <string name="stop_translation_hint">لإيقاف المترجم: اختر «فرض الإيقاف» ثم «حسنًا»\nالربط يبقى. افتح التطبيق مرة ثانية عشان تترجم</string>
     <string name="dream_name">خلفيات الألعاب</string>
     <string name="speed_busy">نسرّع…</string>
     <string name="speed_done">✓ تم التسريع\nفضّينا %1$s MB، والذاكرة الفاضية الحين %2$s MB</string>

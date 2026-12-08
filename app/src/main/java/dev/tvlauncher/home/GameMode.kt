@@ -7,12 +7,14 @@ import android.content.Context
 import android.content.Intent
 import android.content.SharedPreferences
 import android.media.tv.TvContract
+import android.net.Uri
 import android.media.tv.TvInputInfo
 import android.media.tv.TvInputManager
 import android.os.Handler
 import android.os.Looper
 import android.os.PowerManager
 import android.os.SystemClock
+import android.provider.Settings
 import android.util.Log
 import androidx.compose.runtime.mutableStateOf
 import kotlinx.coroutines.CoroutineScope
@@ -170,6 +172,27 @@ object GameMode {
         Log.i(TAG, "PlayStation button: HDMI $port (${inputs[port]})")
         if (!openHdmi(context, inputs[port])) {
             showBigMessage(context, context.getString(R.string.ps_failed, number(port)))
+        }
+    }
+
+    /** Whether VI Translator is installed, for the "Stop translation" button. */
+    fun hasTranslator(context: Context): Boolean =
+        runCatching { context.packageManager.getApplicationInfo(VI_TRANSLATOR, 0) }.isSuccess
+
+    /**
+     * The "Stop translation" button. Android lets only system apps close another app, and VI Translator
+     * has no way in for other apps, so this opens its App info page with a hint: Force stop there closes the
+     * app and its message on the screen ("Waiting for VI Translator..."), and keeps the pairing, which is in
+     * the app's data. Opening VI Translator again starts the translations again.
+     */
+    fun openTranslatorInfo(context: Context) {
+        val intent = Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", VI_TRANSLATOR, null))
+            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        try {
+            context.startActivity(intent)
+            showBigMessage(context, context.getString(R.string.stop_translation_hint))
+        } catch (e: Exception) {
+            Log.w(TAG, "VI Translator's App info page could not be opened", e)
         }
     }
 

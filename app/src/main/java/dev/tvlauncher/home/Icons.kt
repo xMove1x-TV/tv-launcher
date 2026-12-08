@@ -112,6 +112,14 @@ object LauncherIcons {
         )
     }
 
+    /** A square in a ring: stop. */
+    val StopCircle: ImageVector by lazy {
+        icon(
+            "M12,2C6.48,2 2,6.48 2,12s4.48,10 10,10 10,-4.48 10,-10S17.52,2 12,2z" +
+                "M12,20c-4.41,0 -8,-3.59 -8,-8s3.59,-8 8,-8 8,3.59 8,8 -3.59,8 -8,8zM8.5,8.5h7v7h-7z",
+        )
+    }
+
     /** A sun: a disc and eight rays, drawn here. */
     val Sun: ImageVector by lazy {
         icon(

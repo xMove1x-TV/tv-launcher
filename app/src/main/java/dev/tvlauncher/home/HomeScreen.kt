@@ -344,7 +344,7 @@ fun HomeScreen(
     }
 }
 
-/** Weather, connection, and the small round buttons (search, inputs, speed up, settings). */
+/** Weather, connection, and the small round buttons (PlayStation, stop translation, search, inputs, speed up, settings). */
 @Composable
 private fun Chips(
     weather: WeatherNow?,
@@ -361,6 +361,11 @@ private fun Chips(
         NetworkChip(online = online)
         // One press: straight to the PlayStation's HDMI input.
         IconChip(LauncherIcons.Game, stringResource(R.string.ps_button), { GameMode.openPlayStation(context) })
+        // Opens VI Translator's App info page, where Force stop closes it (and its waiting message).
+        val hasTranslator = remember { GameMode.hasTranslator(context) }
+        if (hasTranslator) {
+            IconChip(LauncherIcons.StopCircle, stringResource(R.string.stop_translation), { GameMode.openTranslatorInfo(context) })
+        }
         IconChip(LauncherIcons.Search, stringResource(R.string.search), onSearch)
         if (canOpenInputs) {
             IconChip(LauncherIcons.Inputs, stringResource(R.string.inputs), { AppRepository.openInputs(context) })

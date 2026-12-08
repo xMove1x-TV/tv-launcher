@@ -109,6 +109,8 @@
     <string name="speed_up">Speed up</string>
     <string name="ps_button">PlayStation</string>
     <string name="ps_failed">Could not switch to HDMI %1$s</string>
+    <string name="stop_translation">Stop translation</string>
+    <string name="stop_translation_hint">To close VI Translator: choose “Force stop”, then OK\nThe pairing stays. Open the app again to translate</string>
     <string name="dream_name">Game wallpapers</string>
     <string name="speed_busy">Speeding up…</string>
     <string name="speed_done">✓ Sped up\nFreed %1$s MB; %2$s MB free now</string>
