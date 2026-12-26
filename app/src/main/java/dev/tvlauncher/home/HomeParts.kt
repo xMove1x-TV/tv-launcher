@@ -65,6 +65,7 @@ import androidx.tv.material3.LocalTextStyle
 import androidx.tv.material3.Surface
 import androidx.tv.material3.Text
 import java.text.SimpleDateFormat
+import java.time.Instant
 import java.time.ZoneId
 import java.util.Calendar
 import java.util.Date
@@ -112,9 +113,14 @@ fun ClockBlock(now: Long, modifier: Modifier = Modifier) {
     val time = latinDigits(SimpleDateFormat(if (is24) "H:mm" else "h:mm", locale).format(date))
     val marker = if (is24) null else SimpleDateFormat("a", locale).format(date)
     val hour = Calendar.getInstance().apply { timeInMillis = now }.get(Calendar.HOUR_OF_DAY)
-    val greeting = stringResource(if (hour in 4..11) R.string.good_morning else R.string.good_evening)
+    val zone = ZoneId.systemDefault()
+    val today = Instant.ofEpochMilli(now).atZone(zone).toLocalDate()
+    val special = remember(today, HijriDate.shift.intValue) {
+        DayGreeting.forDay(HijriDate.monthDay(today, zone), today.monthValue, today.dayOfMonth)
+    }
+    val greeting = stringResource(special?.titleRes ?: if (hour in 4..11) R.string.good_morning else R.string.good_evening)
     val line = stringResource(
-        when (hour) {
+        special?.lineRes ?: when (hour) {
             in 4..11 -> R.string.greet_sub_morning
             in 12..16 -> R.string.greet_sub_afternoon
             in 17..23 -> R.string.greet_sub_evening
@@ -122,7 +128,7 @@ fun ClockBlock(now: Long, modifier: Modifier = Modifier) {
         },
     )
     val gregorian = latinDigits(SimpleDateFormat("EEEE d MMMM", locale).format(date))
-    val hijri = remember(now / 60_000L) { latinDigits(HijriDate.format(now, locale)).replace(" هـ", "هـ") }
+    val hijri = remember(now / 60_000L, HijriDate.shift.intValue) { latinDigits(HijriDate.format(now, locale)).replace(" هـ", "هـ") }
     val style = shadowed()
     Column(modifier = modifier) {
         Text(text = greeting, color = Color.White, fontSize = 21.sp, fontWeight = FontWeight.Bold, style = style)
@@ -270,22 +276,41 @@ fun IconChip(icon: ImageVector, label: String, onClick: () -> Unit) {
     }
 }
 
-/** The next prayer, its time and how long until it, and the five times with the next one in gold. */
+/**
+ * The next prayer, its time and how long until it, and the day's five times. In Ramadan the top is the
+ * countdown to iftar or imsak instead, and the next prayer is the gold one of the five.
+ */
 @Composable
 fun PrayerCard(now: Long, city: City, modifier: Modifier = Modifier) {
     val context = LocalContext.current
     val locale = Locale.getDefault()
     val zone = ZoneId.systemDefault()
-    val schedule = remember(now / 60_000L, city.id, zone) { PrayerTimes.schedule(city, now, zone) }
+    val shift = HijriDate.shift.intValue
+    val schedule = remember(now / 60_000L, city.id, zone, shift) { PrayerTimes.schedule(city, now, zone) }
+    val fast = remember(now / 60_000L, city.id, zone, shift) { Ramadan.status(city, now, zone) }
     val clock = SimpleDateFormat(if (DateFormat.is24HourFormat(context)) "H:mm" else "h:mm", locale)
-    fun timeOf(index: Int) = latinDigits(clock.format(Date(schedule.times[index])))
+    fun clockTime(millis: Long) = latinDigits(clock.format(Date(millis)))
+    fun timeOf(index: Int) = clockTime(schedule.times[index])
     val nextIndex = schedule.next.ordinal
-    val hours = schedule.minutesLeft / 60
-    val minutes = schedule.minutesLeft % 60
+    val minutesLeft = fast?.minutesLeft ?: schedule.minutesLeft
+    val hours = minutesLeft / 60
+    val minutes = minutesLeft % 60
+    val isIftar = fast?.event == FastEvent.Iftar
+    val title = if (fast != null) {
+        stringResource(R.string.fast_title, fast.day.toString(), city.name(locale))
+    } else {
+        stringResource(R.string.prayer_next_title, city.name(locale))
+    }
+    val headline = when {
+        fast == null -> stringResource(schedule.next.labelRes) + " " + timeOf(nextIndex)
+        minutesLeft <= 0 -> stringResource(if (isIftar) R.string.iftar_now else R.string.imsak_now)
+        else -> stringResource(if (isIftar) R.string.iftar else R.string.imsak) + " " + clockTime(fast.at)
+    }
     val countdown = when {
-        schedule.minutesLeft <= 0 -> stringResource(R.string.prayer_due)
-        hours == 0 -> stringResource(R.string.prayer_after_minutes, minutes.toString())
-        else -> stringResource(R.string.prayer_after_hours, hours.toString(), minutes.toString())
+        minutesLeft <= 0 && fast == null -> stringResource(R.string.prayer_due)
+        minutesLeft <= 0 -> stringResource(if (isIftar) R.string.iftar_now_sub else R.string.imsak_now_sub)
+        hours == 0 -> stringResource(if (fast != null) R.string.fast_left_minutes else R.string.prayer_after_minutes, minutes.toString())
+        else -> stringResource(if (fast != null) R.string.fast_left_hours else R.string.prayer_after_hours, hours.toString(), minutes.toString())
     }
     Column(
         modifier = modifier
@@ -295,14 +320,14 @@ fun PrayerCard(now: Long, city: City, modifier: Modifier = Modifier) {
             .padding(start = 17.dp, end = 17.dp, top = 18.dp, bottom = 12.dp),
     ) {
         Text(
-            text = stringResource(R.string.prayer_next_title, city.name(locale)),
+            text = title,
             color = Color.White.copy(alpha = 0.62f),
             fontSize = 11.5.sp,
             maxLines = 1,
         )
         Spacer(modifier = Modifier.height(9.dp))
         Text(
-            text = stringResource(schedule.next.labelRes) + " " + timeOf(nextIndex),
+            text = headline,
             color = Color.White,
             fontSize = 28.sp,
             fontWeight = FontWeight.Bold,
@@ -310,7 +335,26 @@ fun PrayerCard(now: Long, city: City, modifier: Modifier = Modifier) {
         )
         Spacer(modifier = Modifier.height(7.dp))
         Text(text = countdown, color = Gold, fontSize = 13.sp, fontWeight = FontWeight.Medium, maxLines = 1)
-        Spacer(modifier = Modifier.height(14.dp))
+        if (fast != null) {
+            // How much of the fast, or of the night, has passed.
+            Spacer(modifier = Modifier.height(9.dp))
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(4.dp)
+                    .clip(RoundedCornerShape(50))
+                    .background(Color.White.copy(alpha = 0.14f)),
+            ) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth(fast.progress)
+                        .fillMaxHeight()
+                        .clip(RoundedCornerShape(50))
+                        .background(Gold),
+                )
+            }
+        }
+        Spacer(modifier = Modifier.height(if (fast != null) 12.dp else 14.dp))
         Row(
             modifier = Modifier
                 .fillMaxWidth()
@@ -319,16 +363,17 @@ fun PrayerCard(now: Long, city: City, modifier: Modifier = Modifier) {
                 .padding(vertical = 11.dp),
         ) {
             Prayer.entries.forEachIndexed { index, prayer ->
+                val gold = fast != null && index == nextIndex
                 Column(modifier = Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
                     Text(
                         text = stringResource(prayer.labelRes),
-                        color = Color.White.copy(alpha = 0.58f),
+                        color = if (gold) Gold.copy(alpha = 0.85f) else Color.White.copy(alpha = 0.58f),
                         fontSize = 10.5.sp,
                         maxLines = 1,
                     )
                     Text(
                         text = timeOf(index),
-                        color = Color.White,
+                        color = if (gold) Gold else Color.White,
                         fontSize = 13.5.sp,
                         fontWeight = FontWeight.Bold,
                         maxLines = 1,

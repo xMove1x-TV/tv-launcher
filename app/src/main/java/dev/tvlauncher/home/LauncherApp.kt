@@ -296,6 +296,15 @@ private fun Launcher(refreshTick: Int, homeTick: Int, visible: Boolean) {
                         onAddApp = { screen = Screen.AddFavorite },
                         onBackground = { screen = Screen.Background },
                         onCity = { screen = Screen.City },
+                        onHijri = {
+                            val next = when (HijriDate.shift.intValue) {
+                                0 -> -1
+                                -1 -> 1
+                                else -> 0
+                            }
+                            HijriDate.shift.intValue = next
+                            store.saveHijriShift(next)
+                        },
                         onDone = {
                             if (moving != null) dropMovingTile()
                             editing = false

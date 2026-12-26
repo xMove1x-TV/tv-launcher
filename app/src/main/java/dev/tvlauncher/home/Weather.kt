@@ -4,6 +4,7 @@ import android.icu.text.DateFormat
 import android.icu.util.Calendar
 import android.icu.util.IslamicCalendar
 import android.icu.util.ULocale
+import androidx.compose.runtime.mutableIntStateOf
 import org.json.JSONObject
 import java.net.HttpURLConnection
 import java.net.URL
@@ -199,15 +200,27 @@ fun sceneFor(weather: WeatherNow?, part: DayPart): WeatherScene {
 
 /** The Hijri date by the Umm al-Qura calendar, for example "٢٥ جمادى الأولى ١٤٤٨ هـ". */
 object HijriDate {
-    /** In Ramadan, Isha is two hours after Maghrib. */
-    fun isRamadan(date: LocalDate, zone: ZoneId): Boolean = try {
+    /**
+     * Days added to the calculated date: -1, 0 or 1. The user sets it in edit mode when the moon sighting
+     * differs from the Umm al-Qura calendar. Read from the settings whenever the launcher shows.
+     */
+    val shift = mutableIntStateOf(0)
+
+    /** The Hijri month (1 is Muharram, 9 is Ramadan) and day of a date, or null without the calendar. */
+    fun monthDay(date: LocalDate, zone: ZoneId): Pair<Int, Int>? = try {
         val calendar = IslamicCalendar()
         calendar.calculationType = IslamicCalendar.CalculationType.ISLAMIC_UMALQURA
-        calendar.timeInMillis = date.atTime(12, 0).atZone(zone).toInstant().toEpochMilli()
-        calendar.get(Calendar.MONTH) == IslamicCalendar.RAMADAN
+        calendar.timeInMillis = date.plusDays(shift.intValue.toLong()).atTime(12, 0).atZone(zone).toInstant().toEpochMilli()
+        calendar.get(Calendar.MONTH) + 1 to calendar.get(Calendar.DAY_OF_MONTH)
     } catch (e: Exception) {
-        false
+        null
     }
+
+    /** The day of Ramadan (1 to 30), or null on any other date. */
+    fun ramadanDay(date: LocalDate, zone: ZoneId): Int? = monthDay(date, zone)?.takeIf { it.first == 9 }?.second
+
+    /** In Ramadan, Isha is two hours after Maghrib. */
+    fun isRamadan(date: LocalDate, zone: ZoneId): Boolean = ramadanDay(date, zone) != null
 
     fun format(millis: Long, locale: Locale): String = try {
         val uLocale = ULocale.forLocale(locale).setKeywordValue("calendar", "islamic-umalqura")
@@ -215,7 +228,7 @@ object HijriDate {
         calendar.calculationType = IslamicCalendar.CalculationType.ISLAMIC_UMALQURA
         val formatter = DateFormat.getInstanceForSkeleton("dMMMMy", uLocale)
         formatter.calendar = calendar
-        formatter.format(Date(millis))
+        formatter.format(Date(millis + shift.intValue * 86_400_000L))
     } catch (e: Exception) {
         ""
     }

@@ -27,10 +27,15 @@ jobs:
       - name: Show compile errors as annotations
         run: echo "::add-matcher::.github/kotlin-errors.json"
 
-      - name: Build release APK (unsigned)
+      - name: Test and build release APK (unsigned)
         env:
           VERSION_CODE: ${{ github.run_number }}
-        run: gradle --no-daemon :app:assembleRelease
+        run: gradle --no-daemon --continue :app:testReleaseUnitTest :app:assembleRelease
+
+      # Failed tests become annotations too.
+      - name: Show failed tests
+        if: failure()
+        run: grep -rhoE 'message="[^"]*"' app/build/test-results --include='*.xml' | head -n 10 | sed 's/^/::error::/' || true
 
       - name: Sign APK
         env:

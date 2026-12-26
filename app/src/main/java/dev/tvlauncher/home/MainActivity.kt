@@ -57,6 +57,7 @@ class MainActivity : ComponentActivity() {
         } else {
             registerReceiver(packageReceiver, filter)
         }
+        HijriDate.shift.intValue = LauncherStore(applicationContext).loadHijriShift()
         refreshTick.intValue++
         visible.value = true
     }

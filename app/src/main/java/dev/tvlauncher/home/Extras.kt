@@ -107,13 +107,14 @@ object Occasions {
         try {
             val calendar = IslamicCalendar(TimeZone.getTimeZone(zone.id))
             calendar.calculationType = IslamicCalendar.CalculationType.ISLAMIC_UMALQURA
-            calendar.timeInMillis = today.atTime(12, 0).atZone(zone).toInstant().toEpochMilli()
+            val shift = HijriDate.shift.intValue.toLong()
+            calendar.timeInMillis = today.plusDays(shift).atTime(12, 0).atZone(zone).toInstant().toEpochMilli()
             val year = calendar.get(android.icu.util.Calendar.YEAR)
             fun next(month: Int, day: Int): Int? {
                 for (y in year..year + 1) {
                     calendar.clear()
                     calendar.set(y, month, day, 12, 0)
-                    val date = Instant.ofEpochMilli(calendar.timeInMillis).atZone(zone).toLocalDate()
+                    val date = Instant.ofEpochMilli(calendar.timeInMillis).atZone(zone).toLocalDate().minusDays(shift)
                     val days = ChronoUnit.DAYS.between(today, date).toInt()
                     if (days >= 0) return days
                 }

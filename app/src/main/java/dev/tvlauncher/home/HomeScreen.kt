@@ -130,6 +130,7 @@ fun HomeScreen(
     onAddApp: () -> Unit,
     onBackground: () -> Unit,
     onCity: () -> Unit,
+    onHijri: () -> Unit,
     onDone: () -> Unit,
     onHeroApp: (LaunchableApp) -> Unit,
 ) {
@@ -204,6 +205,7 @@ fun HomeScreen(
                         onAddApp = onAddApp,
                         onBackground = onBackground,
                         onCity = onCity,
+                        onHijri = onHijri,
                         onDone = onDone,
                     )
                 } else {
@@ -379,7 +381,7 @@ private fun Chips(
     }
 }
 
-/** Edit mode: add an app, the background, the city, the PlayStation's port, and done. */
+/** Edit mode: add an app, the background, the city, the Hijri date's correction, the PlayStation's port, and done. */
 @Composable
 private fun EditButtons(
     game: GameBar,
@@ -388,6 +390,7 @@ private fun EditButtons(
     onAddApp: () -> Unit,
     onBackground: () -> Unit,
     onCity: () -> Unit,
+    onHijri: () -> Unit,
     onDone: () -> Unit,
 ) {
     val locale = Locale.getDefault()
@@ -396,6 +399,16 @@ private fun EditButtons(
         if (showOthers) {
             ShortcutButton(text = stringResource(R.string.background), onClick = onBackground)
             ShortcutButton(text = stringResource(R.string.city), onClick = onCity)
+            ShortcutButton(
+                text = stringResource(
+                    when (HijriDate.shift.intValue) {
+                        -1 -> R.string.hijri_day_less
+                        1 -> R.string.hijri_day_more
+                        else -> R.string.hijri_calculated
+                    },
+                ),
+                onClick = onHijri,
+            )
             ShortcutButton(
                 text = if (game.port in 1..3) {
                     stringResource(R.string.game_port, NumberFormat.getIntegerInstance(locale).format(game.port))
@@ -605,7 +618,7 @@ private fun BottomCards(
     modifier: Modifier,
 ) {
     val day = now / 3_600_000L
-    val occasions = remember(day) { Occasions.upcoming(now, ZoneId.systemDefault()) }
+    val occasions = remember(day, HijriDate.shift.intValue) { Occasions.upcoming(now, ZoneId.systemDefault()) }
     var occasion by remember(day) { mutableIntStateOf(0) }
     Row(modifier = modifier, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
         val cardModifier = Modifier.weight(1f)

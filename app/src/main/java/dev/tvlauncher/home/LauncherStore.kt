@@ -1,6 +1,7 @@
 package dev.tvlauncher.home
 
 import android.content.Context
+import java.time.LocalDate
 
 /** Saves the launcher's choices in SharedPreferences: the ordered favorites, the hidden apps and the background. */
 class LauncherStore(context: Context) {
@@ -61,6 +62,19 @@ class LauncherStore(context: Context) {
         prefs.edit().putString(KEY_MESSAGE, text.trim()).putLong(KEY_MESSAGE + "_at", System.currentTimeMillis()).apply()
     }
 
+    /**
+     * The user's correction of the Hijri date (-1, 0 or 1). It is forgotten after 40 days: it is set for one
+     * month's moon sighting, and must not make the next months wrong.
+     */
+    fun loadHijriShift(): Int {
+        val age = LocalDate.now().toEpochDay() - prefs.getLong(KEY_HIJRI_SHIFT + "_at", 0L)
+        return if (age in 0..40) prefs.getInt(KEY_HIJRI_SHIFT, 0).coerceIn(-1, 1) else 0
+    }
+
+    fun saveHijriShift(shift: Int) {
+        prefs.edit().putInt(KEY_HIJRI_SHIFT, shift).putLong(KEY_HIJRI_SHIFT + "_at", LocalDate.now().toEpochDay()).apply()
+    }
+
     /** The city the user picked, or the one for the TV's time zone. */
     fun loadCity(): City = Cities.byId(prefs.getString(KEY_CITY, null)) ?: Cities.default()
 
@@ -113,6 +127,7 @@ class LauncherStore(context: Context) {
         private const val KEY_MESSAGE = "family_message"
         private const val KEY_WEATHER = "weather"
         private const val KEY_CITY = "city"
+        private const val KEY_HIJRI_SHIFT = "hijri_shift"
         private const val KEY_RECENTS = "recents"
 
         // A few more than fit on screen, in case some are removed or hidden.

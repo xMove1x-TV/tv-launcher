@@ -70,7 +70,7 @@ object PrayerTimes {
     }
 
     /** The times on [date] in the order of [Prayer], as epoch milliseconds on a whole minute. */
-    private fun forDate(city: City, date: LocalDate, zone: ZoneId): List<Long> {
+    fun forDate(city: City, date: LocalDate, zone: ZoneId): List<Long> {
         // Midnight UTC of the date, moved to the city's own solar day.
         val jd = date.toEpochDay() + 2440587.5 - city.lon / 360.0
 
