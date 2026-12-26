@@ -160,9 +160,9 @@
     <string name="greet_founding_sub">كل عام والوطن بخير</string>
     <string name="greet_national">يوم وطني سعيد</string>
     <string name="greet_national_sub">دام عزّك يا وطن</string>
-    <string name="hijri_calculated">الهجري: أم القرى</string>
-    <string name="hijri_day_less">الهجري: ناقص يوم</string>
-    <string name="hijri_day_more">الهجري: زايد يوم</string>
+    <string name="hijri_calculated">هجري أم القرى</string>
+    <string name="hijri_day_less">هجري ناقص يوم</string>
+    <string name="hijri_day_more">هجري زايد يوم</string>
     <string name="adhkar_morning">أذكار الصباح</string>
     <string name="adhkar_evening">أذكار المساء</string>
     <string name="adhkar_sub">دقيقتين مع الذكر</string>
